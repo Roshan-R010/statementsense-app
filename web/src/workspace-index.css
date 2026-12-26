@@ -208,7 +208,7 @@
 @media (max-width: 540px) {
   .workspace-index .workspace-cards { grid-template-columns: 1fr; }
   .workspace-index-toolbar { align-items: stretch; }
-  .workspace-search-field { flex: 1; width: auto; }
+  .workspace-search-field { flex: 1; width: auto; padding: 0 12px; gap: 9px; }
   .workspace-sort-field { flex: none; width: 146px; }
   .workspace-sort-field span { display: none; }
   .workspace-index-heading h1 { font-size: 24px; }
