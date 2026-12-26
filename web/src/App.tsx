@@ -77,7 +77,8 @@ function Site() {
   }
 
   const reportOpen = status !== undefined && HAS_REPORT.includes(status)
-  const designShell = path === '/workspaces' || reportOpen
+  const reportShell = reportOpen || (status !== undefined && WORKING.includes(status))
+  const designShell = path === '/workspaces' || reportShell
   const featureName = segments[0] || ''
   const AdditionalPage = featureModules[`./features/${featureName}/page.tsx`]?.default
   const credits = account.value?.credits.available
@@ -88,12 +89,12 @@ function Site() {
     { path: '/workspaces', label: 'Workspaces', icon: 'grid' as const },
     { path: '/billing', label: 'Billing', icon: 'card' as const },
   ]
-  return <div className={`app-shell ${designShell ? 'workspace-list-open' : ''} ${reportOpen ? 'report-reference-open' : ''}`}>
-    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name={designShell ? 'chart' : 'grid'} size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button>{designShell && person && <div className="sidebar-account"><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
+  return <div className={`app-shell ${designShell ? 'workspace-list-open' : ''} ${reportShell ? 'report-reference-open' : ''}`}>
+    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name="chart" size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button>{person && <div className="sidebar-account"><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
     <main className="main"><header className="topbar"><span className="mobile-brand">StatementSense</span><span className="credit">{credits === undefined ? '' : `${credits} ${credits === 1 ? 'credit' : 'credits'}`} <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
-      {path === '/' || path === '/new-analysis' ? <UploadPage workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onStarted={made => { if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}`); else reloadWorkspaces() }} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
+      {path === '/' || path === '/new-analysis' ? <UploadPage workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onStarted={made => { if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() }} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
         : path === '/sign-in' ? <SignInPage onContinue={() => navigate('/')}/>
-        : reportId ? report.value ? <ReportPage key={reportId} report={report.value} onChanged={report.reload} onAgain={() => navigate('/')} onBack={() => navigate(`/workspaces/${workspaceId}`)}/> : <Waiting problem={report.error} again={report.reload} what="report" back={() => navigate(`/workspaces/${workspaceId}`)}/>
+        : reportId ? report.value ? <ReportPage key={reportId} report={report.value} onChanged={report.reload} onAgain={() => navigate('/')} onBack={() => navigate(`/workspaces/${workspaceId}`)} onList={() => navigate('/workspaces')}/> : <Waiting problem={report.error} again={report.reload} what="report" back={() => navigate(`/workspaces/${workspaceId}`)}/>
         : path === '/workspaces' && !workspaces.value ? <Waiting problem={workspaces.error} again={workspaces.reload} what="workspaces"/>
         : workspaceId && !inside.value ? <Waiting problem={inside.error} again={inside.reload} what="workspace" back={() => navigate('/workspaces')}/>
         : path === '/workspaces' || workspaceId ? <WorkspacesPage workspaces={workspaces.value ?? []} workspace={workspaceId ? inside.value?.workspace : null} reports={inside.value?.reports ?? []} onCreate={openDialog} onOpen={id => navigate(id ? `/workspaces/${id}` : '/workspaces')} onRename={async (id, name) => { await backend.renameWorkspace(id, name); reloadWorkspaces() }} onDelete={async id => { await backend.deleteWorkspace(id); reloadWorkspaces(); reloadAccount() }} onAdd={() => navigate('/')} onReport={(id, target) => navigate(`/workspaces/${id}/reports/${target}`)}/>

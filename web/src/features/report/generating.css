@@ -1,0 +1,18 @@
+.generating { max-width: 1260px; margin: 30px auto 0; padding: 0 32px 40px 33px; }
+.generating .current { color: #142439; font-weight: 700; }
+.generating-card { max-width: 640px; margin: clamp(40px, 13vh, 130px) auto 0; padding: 26px 27px 24px; border: 1px solid #c3daeb; border-radius: 22px; background: #e4eff8; box-shadow: 0 2px 6px #658cab24; }
+.generating-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.generating-head h1 { margin: 0; font: 800 18px/1.3 Manrope, sans-serif; letter-spacing: -.03em; }
+.generating-head span { color: #52697d; font-size: 14px; text-align: right; }
+.generating-dots { display: block; width: 100%; aspect-ratio: 22 / 11.6; margin: 24px 0 22px; color: #047857; }
+.generating-progress { display: flex; align-items: center; gap: 24px; }
+.generating-bar { flex: 1; height: 5px; overflow: hidden; border-radius: 5px; background: #c7dbeb; }
+.generating-bar i { display: block; height: 100%; border-radius: 5px; background: #047857; transition: width .6s ease-out; }
+.generating-progress strong { min-width: 62px; font: 800 24px/1.2 Manrope, sans-serif; text-align: right; }
+.generating > p { margin: 18px 0 0; color: #52697d; font-size: 13px; text-align: center; }
+@media (max-width: 750px) {
+  .generating { margin-top: 10px; padding: 0 18px 110px; }
+  .generating-card { margin-top: 34px; padding: 20px 18px; }
+  .generating-head h1 { font-size: 16px; }
+  .generating-head span { font-size: 12px; }
+}
