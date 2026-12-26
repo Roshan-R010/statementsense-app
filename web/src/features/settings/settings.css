@@ -1,0 +1,10 @@
+/* Layout only: colours come from web/src/style.css */
+.content-screen.settings-screen{max-width:760px}
+.settings-screen .panel{min-height:0;margin-bottom:20px}
+.settings-screen .panel p{font-size:13px;line-height:1.55;margin:10px 0 18px}
+.settings-screen dl{margin:16px 0 20px;display:grid;gap:12px}
+.settings-screen dl div{display:flex;gap:16px;font-size:13px}
+.settings-screen dt{width:70px;flex:none;opacity:.7}
+.settings-screen dd{margin:0;font-weight:700;overflow-wrap:anywhere;min-width:0}
+.settings-screen form label{display:block;font-weight:700;margin:14px 0 8px}
+.settings-screen form input{width:100%;border:1px solid;border-radius:9px;padding:11px;background:transparent;color:inherit}
