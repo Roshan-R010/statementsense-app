@@ -1,0 +1,42 @@
+[Unit]
+Description=StatementSense Cloud worker: reads statements and makes reports
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ssworker
+WorkingDirectory=/opt/statementsense/app/worker
+ExecStart=/opt/statementsense/venv/bin/python -m cloud_worker
+# Keys: only root can read this file. systemd hands them to the worker
+EnvironmentFile=/etc/statementsense/worker.env
+Environment=ANALYSER_DIR=/opt/statementsense/Analyser
+Environment=HEAVY_LOCK=/var/lib/statementsense/heavy.lock
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/statementsense/browsers
+Environment=HOME=/var/lib/statementsense/home
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=10
+TimeoutStopSec=15
+
+# The Telegram bot lives on this server too, and always comes first
+MemoryMax=900M
+MemorySwapMax=1G
+OOMScoreAdjust=700
+OOMPolicy=continue
+Nice=10
+CPUWeight=20
+IOWeight=20
+TasksMax=200
+
+# It opens strangers' files: it cannot see /home (the bot, its database and its keys) or change the system
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/statementsense
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

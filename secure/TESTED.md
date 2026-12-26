@@ -1,6 +1,6 @@
 # What we tested so nobody gets hurt
 
-Last full run: 26 December 2026, on Roshan's laptop. **Nothing is online yet**, so the last list has to be done again there.
+Last full run: 27 December 2026. The API is online at a test address and passed `live.mjs` there. The worker still runs on Roshan's laptop only.
 Add a line here for every new risk we think of, also when it is not solved yet.
 
 - **PASS**: an automatic test tries it every time.
@@ -14,6 +14,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | B opens, renames, deletes, uploads to or downloads A's workspace or report | "We could not find that" | PASS, LIVE |
 | B opens A's payment | "We could not find that" | PASS |
 | B, signed in, asks the storage for A's report file directly | Refused | LIVE |
+| Website sign-in is off: does it contact Supabase? On, but with the secret key? | Off: never. With the secret key it refuses to start | PASS |
 | Using a sign-in after its account was deleted | Refused, and the report's row is gone | LIVE |
 | No sign-in, or a made-up one | Refused | PASS |
 | Reading our tables straight from the browser, signed in or not | Refused | PASS, LIVE |
@@ -31,6 +32,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Two started at exactly the same moment | Only one runs | PASS |
 | "The file has arrived" told 10 times | Read once, 1 credit | PASS |
 | Many uploads that are never finished | Only the last one stays. 60 files an hour at most | PASS |
+| 400 requests at once from one place, in Cloudflare's engine on the laptop | About 300 a minute answered, the rest refused before Supabase is asked | PASS, tried 27 Dec |
 | More than 30 readings a day, also by deleting them in between | Refused until tomorrow | PASS |
 
 ## Several files in one report
@@ -84,6 +86,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Report PDF and its numbers are deleted after 30 days | Yes | PASS |
 | Files sent with an old link, known to no statement | Deleted within about 15 minutes | PASS |
 | The program that opens strangers' files does not get our keys | Yes | PASS |
+| On the server it cannot look them up in the worker itself, or read the bot's folder | Built. Checked by `worker/server/check.sh` and by hand on the server | To do on the server |
 | Our keys or passwords in the code or its history | None found | Checked 26 Dec |
 | Known holes in the API's and database tools' packages (`npm audit`) | None | Checked 26 Dec |
 | The tests notice when a safety rule is removed | Yes, tried with 2 rules | Checked 26 Dec |
@@ -92,15 +95,17 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 
 | Risk | What to do | When |
 |---|---|---|
-| All of the above on the live address, with two real accounts | Repeat | 1F |
-| Thousands of requests a second from one place | Cloudflare rate limit | 1F |
-| The worker and the Telegram bot using up the server together | Shared lock and a memory limit | 1F |
+| The website and the worker on their final servers, with two real people | Repeat `live.mjs`, and click through by hand | 1F, 3D |
+| A flood of requests. **Online the limit is weak:** of 2,000 in 2 minutes only 292 were refused, because Cloudflare counts roughly. Uploads, readings and payments have their own exact limits in the database. The risk is using up the free plan's 100,000 requests a day, after which the site stops until the next day | Our own domain with Cloudflare's firewall rule, and a warning when it gets busy | Before launch |
+| The worker and the Telegram bot using up the server together | The shared lock is written, and tried with the test bot on Windows. Still to do: the same on the Linux server, and the memory limit | 1F |
 | One slow file can keep everyone else waiting up to 15 minutes | Measure real files, then lower the limit. 1,500 entries took under 45 seconds here | 1F |
 | Files filling Supabase's free storage | Watch it, and send ourselves a warning | 1F |
 | Known holes in the Python packages | Check, and check all packages regularly | 1F |
 | Real Razorpay: test payment, cancelled, failed, refunded | Razorpay test mode | 1G |
 | Refunded money: the credits are not taken back by themselves | Decide the rule, then build | 1G |
 | Account deleted just after opening a payment page, then paid | Refund by hand in Razorpay | 1G |
+| People can also make an account with email and password by calling Supabase directly | Switch it off if we keep Google only. `live.mjs` signs in with a password, so change it then | Sign-in |
+| Google lets only our test users in, and shows the `supabase.co` address | Publish the Google app, and add our name | Before launch |
 | Many throwaway email accounts for free credits | Emails must be confirmed; limit sign-ups | Sign-in |
 | Guessing someone's sign-in password | Supabase limits and a strong password rule | Sign-in |
 | The website itself: buttons switched off after a click, text shown safely | Test when it is connected | 3D |
@@ -116,6 +121,7 @@ After `npm install` in `db/` and `api/`, and with `Analyser` next to this repo:
 npm --prefix db test
 npm --prefix api test
 node --test --test-timeout=110000 secure/tests/full.test.mjs   # everything together, about 90 seconds
+node --test secure/tests/sign-in.test.mjs
 cd worker && ../../Analyser/.venv/Scripts/python -m pytest tests
 ```
 
@@ -123,4 +129,5 @@ On the real Supabase, about 1 minute. It needs `SUPABASE_SECRET_KEY` in `.env`, 
 
 ```bash
 node secure/tests/live.mjs
+API_URL=http://127.0.0.1:8787 node secure/tests/live.mjs   # through `npm run dev` in api/, or the address on Cloudflare
 ```

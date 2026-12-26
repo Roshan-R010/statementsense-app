@@ -53,6 +53,10 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   app.use(bodyLimit({ maxSize: 20_000, onError: () => { throw new Refused("INVALID_INPUT"); } }));
   app.use(async (c, next) => {
     c.header("cache-control", "no-store");
+    // First, so that a flood costs us no question to Supabase. Cloudflare sets this header itself: it cannot be made up
+    const from = c.req.header("cf-connecting-ip");
+    if (from && c.env.LIMITER && !(await c.env.LIMITER.limit({ key: from })).success)
+      throw new Refused("RATE_LIMITED", "Too many requests. Wait a minute and try again.");
     const token = /^Bearer ([\w.~+/=-]+)$/.exec(c.req.header("authorization") ?? "")?.[1];
     if (!token) throw new Refused("NOT_SIGNED_IN");
     const db = new Supabase(c.env, send);
