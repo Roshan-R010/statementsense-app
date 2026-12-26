@@ -59,6 +59,10 @@
 .problem-copy>span { color: #5d6477; font-size: 13px; line-height: 1.35; }
 .problem-copy p { margin: 4px 0 0; color: #653b3d; font-size: 12px; }
 .problem-toggle { flex: none; margin-left: auto; padding: 4px 0; border: 0; background: transparent; color: #8a181b; font-size: 12px; font-weight: 700; }
+.report-reference-problem.kind-check { border-color: #f0ddb0; background: #fff6e2; color: #7a4a08; }
+.kind-check .problem-tag { background: #ffedbd; }
+.kind-check .problem-toggle { color: #7a4a08; }
+.kind-check .problem-copy p { color: #6b5228; }
 .problem-toggle:hover { text-decoration: underline; }
 .report-reference-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 76px; margin-top: 15px; overflow: hidden; border: 1px solid #cbdfee; border-radius: 10px; background: #e6f1fa9c; box-shadow: 0 1px 3px #658cab20; }
 .report-reference-figures>div { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; padding: 10px 16px; }
@@ -97,8 +101,10 @@
   .report-reference-figures>div:nth-child(-n+2) { border-bottom: 1px solid #d2e1ed; }
 }
 @media (max-width: 750px) {
-  .report-reference-open .topbar { top: 17px; right: 18px; height: auto; padding: 0; }
-  .report-reference { margin: 52px 0 100px; padding: 0 18px; }
+  .report-reference-open .sidebar { width: auto; }
+  .report-reference-open .nav-item { font-size: 10px; }
+  .report-reference-open .topbar { position: static; height: 60px; padding: 0 18px; }
+  .report-reference { margin: 10px 0 110px; padding: 0 18px; }
   .report-reference-overview { grid-template-columns: 1fr; }
   .report-reference-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .report-reference-figures>div:nth-child(2) { border-right: 0; }
