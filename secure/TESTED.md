@@ -86,6 +86,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Report PDF and its numbers are deleted after 30 days | Yes | PASS |
 | Files sent with an old link, known to no statement | Deleted within about 15 minutes | PASS |
 | The program that opens strangers' files does not get our keys | Yes | PASS |
+| On the server it cannot look them up in the worker itself, or read the bot's folder | Built. Checked by `worker/server/check.sh` and by hand on the server | To do on the server |
 | Our keys or passwords in the code or its history | None found | Checked 26 Dec |
 | Known holes in the API's and database tools' packages (`npm audit`) | None | Checked 26 Dec |
 | The tests notice when a safety rule is removed | Yes, tried with 2 rules | Checked 26 Dec |

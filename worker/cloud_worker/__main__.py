@@ -5,6 +5,7 @@ It has no public address: it asks Supabase for work. Settings are in README.md.
 from __future__ import annotations
 
 import base64
+import ctypes
 import json
 import logging
 import os
@@ -146,10 +147,18 @@ def stop(child: subprocess.Popen) -> None:
     child.wait()
 
 
+def hide_our_keys() -> None:
+    """Linux lets programs of one user read each other's settings. Not ours: the process that opens strangers' files
+    runs as the same user."""
+    if sys.platform == "linux" and ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0):  # PR_SET_DUMPABLE: off
+        raise OSError(ctypes.get_errno(), "prctl")
+
+
 def main() -> None:
+    hide_our_keys()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs addresses, and those hold file names
-    key = serialization.load_pem_private_key(Path(os.environ["WORKER_PRIVATE_KEY_FILE"]).read_bytes(), None)
+    key = serialization.load_der_private_key(base64.b64decode(os.environ["WORKER_PRIVATE_KEY"]), None)
     lock = os.environ["HEAVY_LOCK"]  # no setting, no start: the bot's server must never do two heavy jobs at once
     os.close(open_lock(lock))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))

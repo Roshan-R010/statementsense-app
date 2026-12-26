@@ -1,7 +1,8 @@
 // The real Supabase, with invented people and statements, all removed at the end. The API and the worker run on this
 // computer. Reads DATABASE_URL (only for the project's name) and SUPABASE_SECRET_KEY from .env and prints neither.
 // With API_URL=http://127.0.0.1:8787 it uses an API that is running there, or the one on Cloudflare.
-// Run by hand: node secure/tests/live.mjs [folder to keep the report PDF in]. Do not run it while a real worker is running.
+// Run by hand: node secure/tests/live.mjs [folder to keep the report PDF in]. 
+// With WORKER=server it waits for the worker on the server. Without it, do not run this while that one is running.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from "node:crypto";
@@ -66,7 +67,15 @@ async function send(me, ...names) {
   assert.equal((await me("POST", `/reports/${report.id}/uploaded`)).status, "queued");
   return report.id;
 }
-const work = () => run(python, [here("one_job.py")], { timeout: 120_000, env: { ...process.env, ANALYSER_DIR, ANTHROPIC_API_KEY: "", SUPABASE_URL: url,
+const work = () => (process.env.WORKER === "server" ? serverDone() : workHere());
+async function serverDone() {
+  for (const end = Date.now() + 170_000; Date.now() < end; await new Promise((r) => setTimeout(r, 2000))) {
+    const busy = await (await supabase("GET", "/rest/v1/statements?select=id&status=in.(queued,reading,learning_format,building_report)")).json();
+    if (busy.length === 0) return;
+  }
+  assert.fail("the server's worker did not finish");
+}
+const workHere = () => run(python, [here("one_job.py")], { timeout: 120_000, env: { ...process.env, ANALYSER_DIR, ANTHROPIC_API_KEY: "", SUPABASE_URL: url,
   SUPABASE_SECRET_KEY: secret, WORKER_TEST_KEY: privateKey.export({ type: "pkcs8", format: "pem" }) } });
 
 before(async () => {

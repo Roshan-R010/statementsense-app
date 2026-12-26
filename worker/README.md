@@ -10,9 +10,22 @@ Takes one waiting report at a time, reads its 1 to 6 files with the `Analyser` c
 | Setting | What |
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project |
-| `WORKER_PRIVATE_KEY_FILE` | Opens statement passwords. The API has the matching public key |
+| `WORKER_PRIVATE_KEY` | Opens statement passwords (base64, PKCS 8). The API has the matching public key. Not a file: the process that opens strangers' files could read it |
 | `ANALYSER_DIR` | Where `Analyser` is |
 | `HEAVY_LOCK` | A file that the Telegram bot locks too (the same setting in its `.env`), so that one works at a time. Without it the worker does not start |
 | `ANTHROPIC_API_KEY`, `AI_RUPEES_A_DAY` | Claude for layouts we do not know. Without a limit it is off |
 
 **Shared lock with the Telegram bot:** the worker waits as long as the bot works. The bot waits 2 minutes at most, then goes ahead beside us, so the worker also needs its memory limit. Do not run this on the bot's server before the bot there has the lock too. The core's AI self-fix is not used.
+
+## On the server
+
+The Telegram bot's server: Ubuntu 24.04, 2 processors, 1.9 GB of memory. The worker has its own user, folder (`/opt/statementsense`), copy of `Analyser` and memory limit (`server/statementsense-worker.service`). It cannot read `/home`, where the bot is.
+
+1. Once: `sudo install -d -o ubuntu -g ubuntu /opt/statementsense`, then `git clone https://github.com/Roshan-R010/statementsense-app /opt/statementsense/app`.
+2. `bash /opt/statementsense/app/worker/server/setup.sh`: installs or updates, and does not start it.
+3. `bash /opt/statementsense/app/worker/server/check.sh`: tries it with an invented statement.
+4. Once: put the keys in `/etc/statementsense/worker.env`, readable by root only. `node api/local-settings.mjs` makes that file on Roshan's laptop, in `~/.statementsense/`.
+5. The bot needs `HEAVY_LOCK=/var/lib/statementsense/heavy.lock` in its `.env`, and a restart.
+6. `sudo systemctl enable --now statementsense-worker`. Its log: `journalctl -u statementsense-worker`.
+
+Something wrong? `sudo systemctl disable --now statementsense-worker` stops only the worker. The bot goes on.
