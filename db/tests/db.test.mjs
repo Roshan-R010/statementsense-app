@@ -1,41 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, test } from "node:test";
-import EmbeddedPostgres from "embedded-postgres";
-import pg from "pg";
+import { startDatabase } from "./start.mjs";
 
-const dir = mkdtempSync(join(tmpdir(), "ssdb-"));
-const port = 20000 + Math.floor(Math.random() * 20000);
-const server = new EmbeddedPostgres({ databaseDir: join(dir, "data"), user: "postgres", password: "test", port,
-  persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"], onLog() {}, onError() {} });
-let admin, pool;
-
-// Like Supabase: its roles, its sign-in table, and its habit of opening everything in "public" to visitors.
-const SUPABASE = `
-  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-  create schema auth;
-  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
-  grant usage on schema public to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;`;
-
-before(async () => {
-  await server.initialise();
-  await server.start();
-  const to = { host: "127.0.0.1", port, user: "postgres", password: "test", database: "postgres" };
-  admin = new pg.Pool(to);
-  await admin.query(SUPABASE);
-  const files = new URL("../migrations/", import.meta.url);
-  for (const f of readdirSync(files).sort()) await admin.query(readFileSync(new URL(f, files), "utf8"));
-  pool = new pg.Pool({ ...to, options: "-c role=service_role" });
-});
-after(async () => {
-  await pool?.end(); await admin?.end(); await server.stop();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-});
+let database, admin, pool;
+before(async () => { database = await startDatabase(); ({ admin, pool } = database); });
+after(() => database?.stop());
 
 const one = async (sql, args) => (await pool.query(sql, args)).rows[0];
 const refuses = (work, code) => assert.rejects(work, (e) => (assert.equal(e.message, code), true));

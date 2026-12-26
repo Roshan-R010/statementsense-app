@@ -1,0 +1,11 @@
+{
+  "name": "statementsense-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test --test-timeout=60000 \"tests/*.test.mjs\""
+  },
+  "dependencies": { "hono": "^4.6.0" },
+  "devDependencies": { "typescript": "^5.7.0" }
+}
