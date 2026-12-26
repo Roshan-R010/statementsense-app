@@ -48,18 +48,18 @@ How to read the labels:
 
 Tick a line when both people agree. If the decision changes, edit the line in the same PR.
 
-- [ ] **What one credit pays for.** Recommendation: one delivered report, made from up to 6 statements of one person or business. Verified: the bot also counts delivered reports and allows 6 statements in each.
-- [ ] **When a credit is charged.** Recommendation: hold 1 credit when the user starts a report, charge it when the PDF is ready, and release it if the report fails.
-- [ ] **Credits needed to upload.** Recommendation: uploading is free but needs at least 1 available credit, plus a daily reading limit. Reading can cost us money before any report exists. Verified: the core can spend up to ₹35 on AI for one difficult statement.
+- [ ] **What one credit pays for.** Roshan agreed 26 Dec 2026, Hari to confirm: one delivered report, made from up to 6 statements of one person or business. Verified: the bot also counts delivered reports and allows 6 statements in each.
+- [ ] **When a credit is charged.** Roshan agreed 26 Dec 2026, Hari to confirm: hold 1 credit when the user starts a report, charge it when the PDF is ready, and release it if the report fails.
+- [ ] **Credits needed to upload.** Roshan agreed 26 Dec 2026, Hari to confirm: uploading is free but needs at least 1 available credit, plus a daily reading limit. Reading can cost us money before any report exists. Verified: the core can spend up to ₹35 on AI for one difficult statement.
 - [ ] **Refunds.** Recommendation: failed reports release the credit automatically. Money refunds follow a written policy. If money is refunded, remove the matching unused credits.
-- [ ] **Several statements in one report.** Recommendation: yes, up to 6, chosen from one workspace. Verified: the core joins statements of the same account and keeps different accounts separate.
+- [ ] **Several statements in one report.** Roshan agreed 26 Dec 2026, Hari to confirm: yes, up to 6, chosen from one workspace. Verified: the core joins statements of the same account and keeps different accounts separate.
 - [ ] **File types.** Recommendation: PDF, XLSX and XLS. Not CSV. Verified: these are the types the bot accepts, and locked PDFs work with a password.
 - [ ] **File size.** Recommendation: 20 MB each. The bot's 20 MB limit comes from Telegram, not from the core, so test larger files before raising it.
 - [ ] **Uploaded file retention.** Recommendation: delete each statement file 24 hours after upload, or sooner if the user deletes it.
 - [ ] **Report retention.** Recommendation: keep reports until the user deletes them, for 12 months at most. Show the removal date.
-- [ ] **How credits are bought.** Recommendation: one-time credit packs through Razorpay, with no automatic renewal. Add credits only after the server verifies the payment. Pack sizes, prices, taxes and expiry are still open.
-- [ ] **Free credits for new users.** Recommendation: 1 free credit, if the cost is acceptable. Otherwise none.
-- [ ] **Staff access to statements.** Recommendation: no staff access by default. The user can choose "Send to support" on a failed statement. Verified: the bot does send difficult statements to its owner, so this must be a deliberate choice for Cloud.
+- [ ] **How credits are bought.** Roshan agreed 26 Dec 2026, Hari to confirm: one-time credit packs through Razorpay, with no automatic renewal. Add credits only after the server verifies the payment. Pack sizes, prices, taxes and expiry are still open.
+- [ ] **Free credits for new users.** Roshan agreed 26 Dec 2026, Hari to confirm: 1 free credit.
+- [ ] **Staff access to statements.** Roshan agreed 26 Dec 2026, Hari to confirm: no staff access by default. The user can choose "Send to support" on a failed statement. Verified: the bot does send difficult statements to its owner, so this must be a deliberate choice for Cloud.
 - [ ] **Policies.** Recommendation: publish Cloud's own privacy policy, terms and refund policy before real customers upload anything. The bot's policies do not cover saved reports.
 - [ ] **Technology.** Recommendation: one Next.js and TypeScript app, Postgres, private file storage, and a separate Python worker for the core.
 - [ ] **Hosting.** Recommendation: run the worker on a different server from the live bot, so neither slows the other.
