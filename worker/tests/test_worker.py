@@ -1,0 +1,152 @@
+import base64
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+import pytest
+from conftest import ANALYSER, HERE
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+from cloud_worker.__main__ import Worker
+from cloud_worker.store import Store
+
+KEY = rsa.generate_private_key(65537, 2048)
+ROWS = [("01/02/2026", "OPENING BALANCE", "", "", "10,000.00"), ("03/02/2026", "UPI/CR/1111/RAMESH", "", "2,500.00", "12,500.00"),
+        ("05/02/2026", "NEFT-SUPPLIER ONE", "4,000.00", "", "8,500.00"), ("09/02/2026", "CASH DEPOSIT", "", "1,500.00", "10,000.00"),
+        ("14/02/2026", "ATM WDL 22", "1,000.00", "", "9,000.00"), ("20/02/2026", "IMPS/P2A/3333/KUMAR", "", "750.00", "9,750.00")]
+
+
+class FakeStore:
+    def __init__(self, file=b"x", sealed=None, wanted=True, alive=True, spent=0):
+        self.file, self.wanted, self.alive = file, wanted, alive
+        self.jobs = [{"job": "j1", "attempt": 1, "report": "r1", "user": "u1", "aiPaiseToday": spent,
+                      "files": [{"id": "f1", "path": "u1/statements/r1-1.pdf", "fileName": "october.pdf", "sealed": sealed}]}]
+        self.stages, self.result, self.files, self.deleted = [], None, {}, []
+
+    def run(self, name, **args):
+        if name == "take_job":
+            return self.jobs.pop() if self.jobs else None
+        if name == "job_alive":
+            self.stages.append(args["p_stage"])
+            return self.alive
+        assert name == "finish_job"
+        self.result = args["p_result"]
+        return self.wanted
+
+    def download(self, path, to):
+        to.write_bytes(self.file)
+
+    def upload(self, path, pdf):
+        self.files[path] = pdf.read_bytes()
+
+    def delete(self, paths):
+        self.deleted += paths
+
+
+def child(code):
+    return [sys.executable, "-c", "import sys, json, os, time, pathlib\nf = pathlib.Path(sys.argv[1])\n"
+            "done = lambda **r: (f / 'result.json').write_text(json.dumps(r))\n" + code]
+
+
+def work(store, code=None, **more):
+    assert Worker(store, KEY, ANALYSER, command=child(code) if code else None, **more).one()
+    return store.result
+
+
+def sealed(text):
+    return base64.b64encode(KEY.public_key().encrypt(text.encode(), padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None))).decode()
+
+
+def keys(x):
+    if isinstance(x, dict):
+        return {k: keys(v) for k, v in x.items()}
+    return [keys(x[0])] if isinstance(x, list) and x else type(x) in (int, str, bool)
+
+
+def test_a_real_file_becomes_a_report_shaped_like_the_contract(tmp_path):
+    from analyser.report.render import print_pdf
+    head = "".join(f"<th>{h}</th>" for h in ["Date", "Particulars", "Withdrawals", "Deposits", "Balance"])
+    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in ROWS)
+    pdf = print_pdf(f"""<body style="font: 10px Arial"><p>Karnataka Bank Ltd, IFSC KARB0000123</p><p>Customer Name: RAMESH TRADERS</p>
+      <p>A/c No: 123456789012</p><p>Statement period: 01/02/2026 to 28/02/2026</p>
+      <table style="border-collapse: collapse; width: 100%"><tr>{head}</tr>{body}</table><p>End of statement</p>""", tmp_path / "s.pdf")
+    store = FakeStore(pdf.read_bytes())
+    r = work(store)
+    assert (r["status"], r["moneyIn"], r["moneyOut"], r["accountEnds"], r["report"]["title"]) == ("ready", 475000, 500000, ["9012"], "RAMESH TRADERS")
+    assert store.files[r["reportPath"]].startswith(b"%PDF")
+    assert "building_report" in store.stages
+    script = (HERE.parents[2] / "contracts" / "v2" / "samples.ts").as_uri()
+    sample = json.loads(subprocess.run(["node", "--input-type=module", "-e", f"import('{script}').then(s => console.log(JSON.stringify(s.reportPages.ready)))"],
+                                       capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    want, got = keys(sample), keys(r["report"])
+    want.pop("report")
+    assert got.keys() == want.keys()
+    for part in ("overview", "cashflow", "parties", "checks"):
+        assert got[part] == want[part], part
+    assert got["loansAndReturns"].keys() == want["loansAndReturns"].keys()
+    assert set(r) - {"report", "reportPath", "aiPaise", "holder"} <= set(sample["report"])
+
+
+def test_the_password_arrives_and_our_keys_do_not(monkeypatch):
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "secret")
+    monkeypatch.setenv("WORKER_PRIVATE_KEY_FILE", "secret")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "ai")
+    code = "done(status='needs_password', got=json.loads(sys.stdin.buffer.read())[0]['password'], env=sorted(k for k in os.environ if k[:4] in ('SUPA', 'WORK', 'ANTH')))"
+    r = work(FakeStore(sealed=sealed("pässword 1")), code)
+    assert (r["got"], r["env"]) == ("pässword 1", [])
+    assert work(FakeStore(spent=4999), code, ai_rupees_a_day=50)["env"] == ["ANTHROPIC_API_KEY"]
+    assert work(FakeStore(spent=5000), code, ai_rupees_a_day=50)["env"] == []
+
+
+FAILED = {"status": "failed", "error": "SERVICE_UNAVAILABLE"}
+
+
+@pytest.mark.parametrize("code", ["sys.exit(3)", "pass", "(f / 'result.json').write_text('{')"])
+def test_a_crash_fails_only_this_statement(code):
+    assert work(FakeStore(), code) == FAILED
+
+
+def test_one_that_never_ends_is_stopped():
+    start = time.monotonic()
+    assert work(FakeStore(), "time.sleep(60)", longest=1) == {"status": "failed", "error": "STATEMENT_UNREADABLE"}
+    assert time.monotonic() - start < 20
+
+
+def test_deleted_while_reading():
+    store = FakeStore(alive=False)
+    assert work(store, "(f / 'stage').write_text('building_report'); time.sleep(60)") is None
+    late = FakeStore(wanted=False)
+    work(late, "(f / 'report.pdf').write_bytes(b'%PDF'); done(status='ready')")
+    assert late.deleted == list(late.files) != []
+
+
+def test_supabase_unreachable_leaves_the_job_for_another_try():
+    store = FakeStore()
+    store.download = lambda *a: (_ for _ in ()).throw(httpx.ConnectError("down"))
+    with pytest.raises(httpx.ConnectError):
+        Worker(store, KEY, Path(ANALYSER)).one()
+    assert store.result is None
+
+
+def test_what_is_sent_to_supabase(tmp_path):
+    seen = []
+
+    def answer(request):
+        seen.append((request.method, request.url.path, request.headers.get("apikey"), "authorization" in request.headers))
+        if request.url.path.endswith("clean_up"):
+            return httpx.Response(200, json=["a.pdf"] if len(seen) == 1 else [])
+        return httpx.Response(200, content=b"pdf") if request.method == "GET" else httpx.Response(204)
+
+    store = Store("https://project.example", "sb_secret", httpx.MockTransport(answer))
+    Worker(store, KEY, ANALYSER).clean()
+    store.download("u/statements/s.pdf", tmp_path / "s.pdf")
+    store.upload("u/reports/s.pdf", tmp_path / "s.pdf")
+    assert (tmp_path / "s.pdf").read_bytes() == b"pdf"
+    assert [s[:2] for s in seen] == [("POST", "/rest/v1/rpc/clean_up"), ("DELETE", "/storage/v1/object/files"), ("POST", "/rest/v1/rpc/files_deleted"),
+                                     ("POST", "/rest/v1/rpc/clean_up"), ("GET", "/storage/v1/object/files/u/statements/s.pdf"),
+                                     ("POST", "/storage/v1/object/files/u/reports/s.pdf")]
+    assert {s[2:] for s in seen} == {("sb_secret", False)}

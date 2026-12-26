@@ -1,4 +1,6 @@
-# Contract, version 1
+# Contract, version 1 (old)
+
+> **Use [version 2](v2/README.md).** This one stays only so that pages already built on it keep working. branch1 deletes it when no page uses it.
 
 What the website and backend send each other. **The backend is not built yet**: build screens with `samples.ts`. Only branch1 edits this folder. Need a change? Write a REQUEST in your notes.
 

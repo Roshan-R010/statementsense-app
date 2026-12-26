@@ -1,0 +1,49 @@
+// Razorpay payment links: make one, and ask whether it was paid. Only Razorpay's own answer adds credits.
+import { Refused } from "./errors.ts";
+
+const API = "https://api.razorpay.com/v1/payment_links";
+const LINK = /^plink_[A-Za-z0-9]{1,40}$/;
+
+export class Razorpay {
+  private auth: string;
+  private send: typeof fetch;
+  constructor(keyId: string | undefined, keySecret: string | undefined, send: typeof fetch) {
+    if (!keyId || !keySecret) throw new Refused("SERVICE_UNAVAILABLE", "Buying credits is not available yet.");
+    this.auth = `Basic ${btoa(`${keyId}:${keySecret}`)}`;
+    this.send = send;
+  }
+
+  private async call(method: string, url: string, body?: unknown): Promise<Record<string, unknown>> {
+    let r: Response;
+    try {
+      r = await this.send(url, { method, signal: AbortSignal.timeout(15_000),
+        headers: { authorization: this.auth, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch (e) {
+      console.error("razorpay unreachable", method, (e as Error).name);
+      throw new Refused("SERVICE_UNAVAILABLE");
+    }
+    if (!r.ok) {
+      console.error("razorpay refused", method, r.status);
+      throw new Refused("SERVICE_UNAVAILABLE");
+    }
+    return (await r.json()) as Record<string, unknown>;
+  }
+
+  async createLink(payment: { id: string; credits: number; amountPaise: number }, backTo: string): Promise<{ id: string; url: string }> {
+    const made = await this.call("POST", API, {
+      amount: payment.amountPaise, currency: "INR", accept_partial: false, reference_id: payment.id,
+      description: `StatementSense: ${payment.credits} credit${payment.credits === 1 ? "" : "s"}`,
+      expire_by: Math.floor(Date.now() / 1000) + 3600, reminder_enable: false, notify: { sms: false, email: false },
+      callback_url: backTo, callback_method: "get",
+    });
+    if (typeof made.id !== "string" || typeof made.short_url !== "string") throw new Refused("SERVICE_UNAVAILABLE");
+    return { id: made.id, url: made.short_url };
+  }
+
+  async state(linkId: string): Promise<"pending" | "paid" | "cancelled"> {
+    if (!LINK.test(linkId)) throw new Refused("SERVICE_UNAVAILABLE");
+    const link = await this.call("GET", `${API}/${linkId}`);
+    if (link.status === "paid" && Number(link.amount_paid) >= Number(link.amount)) return "paid";
+    return link.status === "expired" || link.status === "cancelled" ? "cancelled" : "pending";
+  }
+}

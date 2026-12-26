@@ -1,0 +1,116 @@
+# What we tested so nobody gets hurt
+
+Last full run: 26 December 2026, on Roshan's laptop. **Nothing is online yet**, so the last list has to be done again there.
+Add a line here for every new risk we think of, also when it is not solved yet.
+
+- **PASS**: an automatic test tries it every time.
+- **LIVE**: also tried on the real Supabase database, then undone.
+- **OPEN**: not solved or not tested yet.
+
+## One person seeing another person's things
+
+| What we tried | What happens | |
+|---|---|---|
+| B opens, renames, deletes, uploads to or downloads A's workspace, report or payment | "We could not find that" | PASS |
+| No sign-in, or a made-up one | Refused | PASS |
+| Reading our tables straight from the browser, signed in or not | Refused | PASS, LIVE |
+| Giving yourself credits, or marking a payment paid, straight in the database | Refused | PASS, LIVE |
+| Listing the private files | Shows nothing | LIVE |
+| A file named `../../other/person.pdf` | The name never decides where it is stored | PASS |
+
+## Clicking many times, and two things at once
+
+| What we tried | What happens | |
+|---|---|---|
+| The same upload click 10 times at once | 1 report, 1 workspace, 1 credit held | PASS |
+| Starting a new report while one is being made, in the same, another or a new workspace | "Another report is being made" | PASS, LIVE |
+| Getting around that with a password or "Try again" on another statement | Same answer | PASS |
+| Two started at exactly the same moment | Only one runs | PASS |
+| "The file has arrived" told 10 times | Read once, 1 credit | PASS |
+| Many uploads that are never finished | Only the last one stays. 60 files an hour at most | PASS |
+| More than 30 readings a day, also by deleting them in between | Refused until tomorrow | PASS |
+
+## Several files in one report
+
+| What we tried | What happens | |
+|---|---|---|
+| 1 to 6 files of one bank | One report, 1 credit | PASS |
+| 0 or 7 files, or one of a wrong type | Refused before anything is uploaded | PASS |
+| One of the files cannot be read | No report, credit back, all files deleted | PASS |
+| Files of two different banks | No report, credit back, and it says why | PASS |
+| One bank we could not name next to a known one | Allowed: we cannot be sure they differ | PASS |
+| The same statement twice | Its entries are counted once | PASS |
+| One locked file among open ones, or two with different passwords | Asks only for those, keeps the ones that worked | PASS |
+| Giving a password for another person's file | Refused | PASS |
+
+## Payments and credits
+
+| What we tried | What happens | |
+|---|---|---|
+| Pay clicked 10 times at once | 1 payment, 1 link, credits added once | PASS |
+| The browser sends its own price or "paid" | Ignored: ₹50 a credit, and only Razorpay's answer counts | PASS |
+| Coming back with a made-up "paid" address | No credits | PASS |
+| Paid too little | No credits | PASS |
+| 0, 1.5, "2" or 101 credits | Refused | PASS |
+| More than 20 payments started in an hour | Refused | PASS |
+| Browser closed after paying | Credits arrive at the next visit | PASS |
+| Money arrives after the link ended | Credits are added once, when that payment is opened again | PASS |
+| Razorpay is down | No charge. The rest of the site works | PASS |
+| A reading fails, is deleted, or stops halfway | The credit comes back once | PASS |
+| A new account with the same email, or `a.b+2@gmail.com`, for another free credit | No second free credit | PASS |
+
+## Bad files and strange input
+
+| What we tried | What happens | |
+|---|---|---|
+| Over 20 MB, 0 bytes, `.csv`, `bill.pdf.exe` | Refused | PASS |
+| Saying 9 bytes but sending 21 MB | Refused when it arrives. Supabase also refuses over 20 MB | PASS |
+| Random bytes, an empty PDF, half a PDF, a web page named `.pdf` | "Could not be read", credit back, next person is served | PASS |
+| A small Excel file that opens to 400 MB | Refused, credit back | PASS |
+| Web code inside a statement (customer or party name) | Shown as plain text, nothing is run or fetched | PASS |
+| Database commands typed as a name, broken letters, very long text | Stored as plain text, or refused | PASS |
+| A file that never finishes reading | Stopped after 15 minutes, credit back | PASS |
+| Wrong password 3 times | Failed, credit back, password deleted | PASS |
+
+## Keeping data safe
+
+| What we checked | Result | |
+|---|---|---|
+| Uploaded file is deleted after the report, or after 24 hours | Yes | PASS |
+| Report PDF and its numbers are deleted after 30 days | Yes | PASS |
+| Files sent with an old link, known to no statement | Deleted within about 15 minutes | PASS |
+| The program that opens strangers' files does not get our keys | Yes | PASS |
+| Our keys or passwords in the code or its history | None found | Checked 26 Dec |
+| Known holes in the API's and database tools' packages (`npm audit`) | None | Checked 26 Dec |
+| The tests notice when a safety rule is removed | Yes, tried with 2 rules | Checked 26 Dec |
+
+## OPEN
+
+| Risk | What to do | When |
+|---|---|---|
+| All of the above on the live address, with two real accounts | Repeat | 1F |
+| Thousands of requests a second from one place | Cloudflare rate limit | 1F |
+| The worker and the Telegram bot using up the server together | Shared lock and a memory limit | 1F |
+| One slow file can keep everyone else waiting up to 15 minutes | Measure real files, then lower the limit. 1,500 entries took under 45 seconds here | 1F |
+| Files filling Supabase's free storage | Watch it, and send ourselves a warning | 1F |
+| Known holes in the Python packages | Check, and check all packages regularly | 1F |
+| Real Razorpay: test payment, cancelled, failed, refunded | Razorpay test mode | 1G |
+| Refunded money: the credits are not taken back by themselves | Decide the rule, then build | 1G |
+| Account deleted just after opening a payment page, then paid | Refund by hand in Razorpay | 1G |
+| Many throwaway email accounts for free credits | Emails must be confirmed; limit sign-ups | Sign-in |
+| Guessing someone's sign-in password | Supabase limits and a strong password rule | Sign-in |
+| The website itself: buttons switched off after a click, text shown safely | Test when it is connected | 3D |
+| Restoring the database after an accident | Backups, and try one restore | Before launch |
+| Cloud's own privacy policy, terms and refund policy | Write and publish | Before launch |
+| The code is public | Make the repo private | Before launch |
+
+## Run it again
+
+After `npm install` in `db/` and `api/`, and with `Analyser` next to this repo:
+
+```bash
+npm --prefix db test
+npm --prefix api test
+node --test --test-timeout=110000 secure/tests/full.test.mjs   # everything together, about 90 seconds
+cd worker && ../../Analyser/.venv/Scripts/python -m pytest tests
+```
