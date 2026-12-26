@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon'
 
 const statusText: Record<ReportStatus, string> = { queued: 'Queued', making: 'Making report', ready: 'Ready', failed: 'Failed', removed: 'Removed' }
 export default function ReportPage({ reportId, onBack }: { reportId: string, onBack: () => void }) {
-  const [status, setStatus] = useState<ReportStatus>('ready')
+  const [status, setStatus] = useState<ReportStatus>(() => Object.values(reports).find(item => item.id === reportId)?.status || 'ready')
   const [checksOk, setChecksOk] = useState(true)
   const report = reports[status]
   if (!Object.values(reports).some(item => item.id === reportId)) return <section className="content-screen"><h1>Report unavailable</h1><p>We could not find that report.</p><button className="outline-button" onClick={onBack}>Back to statements</button></section>
