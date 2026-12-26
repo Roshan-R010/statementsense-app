@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from analyser import service
 from analyser.fmt import inr
+from analyser.report.render import _bank_names
 from analyser.sections.parties import _side
 from analyser.sections.suspicion import check_pages, gap_amount, opening_differs, page_list
 
@@ -96,6 +97,7 @@ def ready(outcomes: list, report) -> dict:
     statements, total = [ls.statement for ls in loaded], report.cashflow.total
     only = report.accounts[0] if len(report.accounts) == 1 else None
     bank = next((st.bank for st in statements if st.bank != "New bank"), statements[0].bank)
+    bank = _bank_names().get(bank, bank)  # "union" -> "Union Bank of India", as in the PDF
     worst = max((o.status for o in outcomes), key=list(STATUS).index)
     status, wrong = STATUS[worst], problem(loaded, report)
     if wrong and status == "ready":

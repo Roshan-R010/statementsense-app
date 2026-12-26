@@ -115,6 +115,13 @@ def test_banks():
     assert different_banks([a, b]) and not different_banks([a, a]) and not different_banks([a, new])
 
 
+def test_the_bank_is_shown_by_its_name():
+    b = loaded("1", "2", "3")
+    b.statement.bank = "union"
+    outcome = service.FileOutcome(service.OK, "x.pdf", "said", b)
+    assert ready([outcome], analyse([b]))["bank"] == "Union Bank of India"
+
+
 def test_why_a_statement_failed():
     def of(status, ls=None):
         return failed(service.FileOutcome(status, "x.pdf", "said", ls))
