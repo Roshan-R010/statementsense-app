@@ -27,4 +27,28 @@ Do these steps in order. Section 7 of `FRONTEND_BUILD_PLAN.md` says when each is
 
 Ask your person for the design PDF if you do not have it. All money in the contract is in paise. Do not build Billing or Settings: those are Hari's, on `branch2`. Hari uses your shared parts, so answer Hari's requests first.
 
+## What already has a backend
+
+"Written" means built and tested by branch1, but **not online yet**. Until step 1F gives a test address, build with `contracts/v2/samples.ts`.
+
+| Screen | Backend | Request in `contracts/v2/README.md` |
+|---|---|---|
+| Main page: choose 1 to 6 files, Generate report | Written | `POST /api/reports`, then `/uploaded` |
+| Main page: workspace dropdown | Written | `GET /api/workspaces` |
+| Workspaces: list, "Opened today", "Processing statement" | Written | `GET /api/workspaces` |
+| Workspaces: create, rename, delete | Written | `POST`, `PATCH`, `DELETE /api/workspaces` |
+| Workspaces: search and sort | Not needed: do it in the website | |
+| Workspace: Simple and Detailed view | Written | `GET /api/workspaces/:id/reports` |
+| Progress: "Reading transactions", "Building summary" | Written: stages, no percentage | `GET /api/reports/:id` |
+| Locked file: password | Written | `POST /api/reports/:id/password` |
+| Failed report: reason, try again, delete | Written | `error`, `/retry`, `DELETE /api/reports/:id` |
+| Report page: five tabs and the red box | Written | `GET /api/reports/:id/page` |
+| Download report | Written | `GET /api/reports/:id/pdf` |
+| Credits left, at the top | Written | `GET /api/account` |
+| Billing (Hari's page) | Written, not tried with real Razorpay | `/api/payments` |
+| Settings (Hari's page): name, email, delete account | Written. The name cannot be changed yet | `/api/account` |
+| Sign in, create account, forgot password | **Not yet.** Build only the look | |
+
+Something missing here? Do not invent it: write a REQUEST for branch1.
+
 Start by saying which step you are on, what you need from your person, and whether you are waiting for anyone.
