@@ -1,6 +1,8 @@
 # Private: statements, reports, passwords, keys
 .env
 .env.*
+.dev.vars*
+.wrangler/
 !.env.example
 *.pdf
 *.xls

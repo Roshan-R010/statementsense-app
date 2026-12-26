@@ -1,0 +1,13 @@
+// Cloudflare: where the API runs. The settings with keys are never here: see README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "statementsense-api-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "observability": { "enabled": true },
+  // From one address on the internet: 300 requests a minute. A waiting website asks 20 times a minute.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } }]
+}

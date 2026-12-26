@@ -8,6 +8,7 @@ export interface Env {
   APP_URL: string; // where the website is, without a slash at the end: people come back here after paying
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
+  LIMITER?: { limit(ask: { key: string }): Promise<{ success: boolean }> }; // Cloudflare's: requests a minute
 }
 
 const BUCKET = "files";

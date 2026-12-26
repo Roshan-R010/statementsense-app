@@ -5,6 +5,7 @@ It has no public address: it asks Supabase for work. Settings are in README.md.
 from __future__ import annotations
 
 import base64
+import ctypes
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 from cloud_worker.store import Store
+from cloud_worker.turn import my_turn, open_lock
 
 log = logging.getLogger("cloud_worker")
 IDLE_SECONDS = 3
@@ -31,7 +33,8 @@ KEPT_FROM_CHILD = ("SUPABASE_", "WORKER_", "DATABASE_URL")  # the process that o
 
 class Worker:
     def __init__(self, store: Store, private_key, analyser: Path, ai_rupees_a_day: float = 0, longest: float = LONGEST,
-                 command: list[str] | None = None):
+                 command: list[str] | None = None, lock: str = ""):
+        self.lock = lock
         self.store, self.key, self.analyser = store, private_key, analyser
         self.ai_rupees_a_day, self.longest = ai_rupees_a_day, longest
         self.command = command or [sys.executable, "-m", "cloud_worker.read_one"]
@@ -50,7 +53,8 @@ class Worker:
         with tempfile.TemporaryDirectory(prefix="statement-", ignore_cleanup_errors=True) as tmp:
             folder = Path(tmp)
             try:
-                result = self.read(job, me, folder)
+                with my_turn(self.lock, lambda: self.store.run("job_alive", **me, p_stage=None)) as mine:
+                    result = self.read(job, me, folder) if mine else None
             except httpx.HTTPError:
                 raise  # Supabase cannot be reached: the job goes quiet and is tried again
             except TimeoutError:  # not offered again: it would only block everyone for as long once more
@@ -143,13 +147,23 @@ def stop(child: subprocess.Popen) -> None:
     child.wait()
 
 
+def hide_our_keys() -> None:
+    """Linux lets programs of one user read each other's settings. Not ours: the process that opens strangers' files
+    runs as the same user."""
+    if sys.platform == "linux" and ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0):  # PR_SET_DUMPABLE: off
+        raise OSError(ctypes.get_errno(), "prctl")
+
+
 def main() -> None:
+    hide_our_keys()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs addresses, and those hold file names
-    key = serialization.load_pem_private_key(Path(os.environ["WORKER_PRIVATE_KEY_FILE"]).read_bytes(), None)
+    key = serialization.load_der_private_key(base64.b64decode(os.environ["WORKER_PRIVATE_KEY"]), None)
+    lock = os.environ["HEAVY_LOCK"]  # no setting, no start: the bot's server must never do two heavy jobs at once
+    os.close(open_lock(lock))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     Worker(Store(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), key, Path(os.environ["ANALYSER_DIR"]),
-           float(os.environ.get("AI_RUPEES_A_DAY", "0"))).forever()
+           float(os.environ.get("AI_RUPEES_A_DAY", "0")), lock=lock).forever()
 
 
 if __name__ == "__main__":
