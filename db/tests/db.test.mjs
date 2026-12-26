@@ -166,6 +166,16 @@ test("one statement: held, read, charged once, and the uploaded file goes", asyn
   assert.deepEqual((await fn("api_credits", p)).items.map((t) => t.type).sort(), ["charge", "grant", "hold"]);
 });
 
+// On Supabase this failed for every real report (0006): it was large enough to be stored compressed. This Postgres does not show that fault.
+test("a large report opens whole, only for its owner", async () => {
+  const p = await person(), s = await queued(p);
+  const paidIn = Array.from({ length: 200 }, (_, i) => ({ name: `Party ${i}`, amount: i, entries: 1 }));
+  await work((id) => ({ ...good(id), report: { ...report, parties: { paidIn, paidOut: [] } } }));
+  const got = await fn("api_report", p, s.id);
+  assert.deepEqual([got.parties.paidIn, got.report.id, got.report.status], [paidIn, s.id, "ready"]);
+  await refuses(fn("api_report", await person(), s.id), "NOT_FOUND");
+});
+
 test("up to 6 files, one report, one credit; one bad file refuses them all", async () => {
   const p = await person();
   await refuses(startMany(p, []), "INVALID_INPUT");
