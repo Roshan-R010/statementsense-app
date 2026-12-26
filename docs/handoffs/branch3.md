@@ -22,3 +22,5 @@ DONE: Matched the sample report overview (`rpt_suspicious`) to page 4 of the sup
 
 DONE: Matched the New workspace dialog to the supplied modal reference, over the existing Workspaces list. The dialog opens from New workspace and from the hosted preview's `?new=1` route; Cancel, close, backdrop, Escape, and Create work in sample mode. `npm run build` passes. The managed preview relay timed out, so browser QA for this dialog remains unverified; the production Site deployment is the review preview.
 
+DONE: Enlarged the Sample Traders report overview after feedback that it appeared zoomed out on multiple computers. Report text, navigation, actions, figures, and chart labels are larger, with a two-row metric layout on narrower screens. The rest of the Workspaces list and dialog retain their styling. The managed browser preview relay timed out; production build and branch ownership checks passed, and the hosted report preview was updated.
+
