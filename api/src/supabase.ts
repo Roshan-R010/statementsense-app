@@ -5,6 +5,9 @@ export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SECRET_KEY: string;
   WORKER_PUBLIC_KEY: string; // seals statement passwords: base64 of the worker's RSA public key (SPKI)
+  APP_URL: string; // where the website is, without a slash at the end: people come back here after paying
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
 }
 
 const BUCKET = "files";
@@ -81,6 +84,15 @@ export class Supabase {
     const { signedURL } = await this.storage("POST", `/object/sign/${BUCKET}/${path}`, { expiresIn: DOWNLOAD_SECONDS });
     if (typeof signedURL !== "string") throw new Refused("SERVICE_UNAVAILABLE");
     return `${this.env.SUPABASE_URL}/storage/v1${signedURL}&download=${encodeURIComponent(fileName)}`;
+  }
+
+  /** Deletes the sign-in, and with it everything the person has. Files follow within minutes (clean_up). */
+  async deleteUser(id: string): Promise<void> {
+    const r = await this.call("DELETE", `/auth/v1/admin/users/${id}`, {});
+    if (!r.ok) {
+      console.error("account not deleted", r.status);
+      throw new Refused("SERVICE_UNAVAILABLE");
+    }
   }
 
   /** Locks a password so that only the worker can read it. */

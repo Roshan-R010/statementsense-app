@@ -5,8 +5,8 @@ Three people, each with an AI agent, build this app at the same time. Your branc
 | Branch | Person | Work | Prompt |
 |---|---|---|---|
 | `branch1` | Roshan | Backend and contract | `prompts/branch1.md` |
-| `branch2` | Hari | Settings, credits, billing, all reports (later) | `prompts/branch2.md` |
-| `branch3` | Roshan's friend | Main look, sign-in, workspaces, upload, report | `prompts/branch3.md` |
+| `branch2` | Hari | Billing and settings (later) | `prompts/branch2.md` |
+| `branch3` | Roshan's friend | Main look, sign-in, main page, workspaces, report | `prompts/branch3.md` |
 
 ## Start of every session
 
@@ -45,7 +45,8 @@ Say this, filled in, and write it in your notes file:
 
 ## Product rules
 
-- `contracts/` is the only truth for requests, responses, statuses and errors. Never invent any.
+- `contracts/v2/` is the only truth for requests, responses, statuses and errors. Never invent any. The files directly in `contracts/` are the old version.
+- Follow the design PDF. Ask your person for it if you do not have it.
 - No chat, teams, invitations or roles.
 - Never commit or paste real statements, reports, passwords or keys. Use invented sample data.
 - Say which tests you ran and their real results.

@@ -1,6 +1,6 @@
-import type { ApiError, ErrorCode } from "../../contracts/types.ts";
+import type { ApiError, ErrorCode } from "../../contracts/v2/types.ts";
 
-type Status = 400 | 401 | 402 | 404 | 409 | 413 | 415 | 422 | 429 | 500 | 503;
+type Status = 400 | 401 | 402 | 404 | 413 | 415 | 422 | 429 | 503;
 const ERRORS: Record<ErrorCode, [status: Status, message: string, retryable?: true]> = {
   NOT_SIGNED_IN: [401, "Please sign in again."],
   NOT_FOUND: [404, "We could not find that."],
@@ -9,12 +9,11 @@ const ERRORS: Record<ErrorCode, [status: Status, message: string, retryable?: tr
   FILE_TOO_LARGE: [413, "This file is over 20 MB."],
   WRONG_PASSWORD: [422, "That password did not open the statement.", true],
   TOO_MANY_PASSWORD_TRIES: [422, "Too many wrong passwords. Upload the file again."],
+  UPLOAD_EXPIRED: [422, "No password came within 24 hours, so the file was deleted. Your credit was returned."],
   STATEMENT_UNREADABLE: [422, "This statement could not be read."],
   FORMAT_NOT_SUPPORTED: [422, "This statement format is not supported yet."],
-  STATEMENT_NOT_READY: [409, "One of these statements is not ready, or its file has been removed."],
   INSUFFICIENT_CREDITS: [402, "You need 1 credit to do this."],
   RATE_LIMITED: [429, "That is a lot of uploads for one day. Try again tomorrow.", true],
-  REPORT_FAILED: [500, "The report could not be made. Your credit was returned.", true],
   SERVICE_UNAVAILABLE: [503, "Something went wrong on our side. Try again soon.", true],
 };
 

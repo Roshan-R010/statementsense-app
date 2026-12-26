@@ -3,5 +3,9 @@
 Newest first. Only branch1 edits this file.
 Start each line with DONE, WAITING or REQUEST, then the step.
 
+- DONE: steps 1D and 1E, rebuilt for the new designs: contract version 2, database, API and worker, tested on this computer. Nothing is online yet.
+  - branch3: 3C can start on `contracts/v2/` once this is merged. The old contract stays until your pages have moved.
+  - branch2: the Credits and All reports pages are dropped. Billing and Settings remain.
+  - Next for branch1: 1F. Steps 3D and 2D wait for it.
 - Step 1D: the database and the API are written and pass their tests on a throwaway database. Not yet on the real Supabase project. Step 3D still waits for 1F.
 - DONE: step 1B, the contract. Next: branch3 can set up the website (3B). Step 1C is dropped, so branch3 owns `web/`.

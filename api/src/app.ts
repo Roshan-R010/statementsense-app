@@ -1,9 +1,10 @@
-// The requests in contracts/README.md. Who owns what, and the credits, are checked in the database (db/migrations).
+// The requests in contracts/v2/README.md. Who owns what, and the credits, are checked in the database (db/migrations).
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { LIMITS } from "../../contracts/types.ts";
-import type { Account, CreditTransaction, Page, Report, ReportFile, StartedUpload, Statement, Workspace } from "../../contracts/types.ts";
+import { LIMITS } from "../../contracts/v2/types.ts";
+import type { Account, CreditTransaction, Page, Payment, Report, ReportFile, StartedPayment, StartedUpload, Statement, Workspace } from "../../contracts/v2/types.ts";
 import { apiError, isCode, Refused } from "./errors.ts";
+import { Razorpay } from "./razorpay.ts";
 import { DOWNLOAD_SECONDS, Supabase } from "./supabase.ts";
 import type { Env } from "./supabase.ts";
 
@@ -55,13 +56,38 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     await next();
   });
 
-  app.get("/account", async (c) => c.json(await c.var.db.run<Account>("api_account", { p_user: c.var.user })));
+  /** Asks Razorpay about payments not yet settled, so that credits arrive even if the browser was closed after paying. */
+  async function settle(c: { env: Env; var: { db: Supabase } }, payments: { id: string; linkId: string }[]): Promise<boolean> {
+    let changed = false;
+    for (const { id, linkId } of payments) {
+      const state = await new Razorpay(c.env.RAZORPAY_KEY_ID, c.env.RAZORPAY_KEY_SECRET, send).state(linkId);
+      if (state === "pending") continue;
+      await c.var.db.run("settle_payment", { p_id: id, p_status: state });
+      changed = true;
+    }
+    return changed;
+  }
+
+  app.get("/account", async (c) => {
+    const read = () => c.var.db.run<Account & { unsettled: { id: string; linkId: string }[] }>("api_account", { p_user: c.var.user });
+    let got = await read();
+    // Razorpay being slow or down must not keep anyone out of their account
+    if (got.unsettled.length && (await settle(c, got.unsettled).catch(() => false))) got = await read();
+    const { unsettled: _, ...account } = got;
+    return c.json(account satisfies Account);
+  });
+  app.delete("/account", async (c) => {
+    await c.var.db.deleteUser(c.var.user);
+    return c.body(null, 204);
+  });
 
   app.get("/workspaces", async (c) => c.json(await c.var.db.run<Workspace[]>("api_workspaces", { p_user: c.var.user })));
   app.post("/workspaces", async (c) => {
     const { name } = await body(c.req);
     return c.json(await c.var.db.run<Workspace>("api_create_workspace", { p_user: c.var.user, p_name: text(name, 200, "Enter a name of 1 to 60 letters.") }));
   });
+  app.get("/workspaces/:id", async (c) => c.json(await c.var.db.run<Workspace>("api_open_workspace",
+    { p_user: c.var.user, p_id: uuid(c.req.param("id")) })));
   app.patch("/workspaces/:id", async (c) => {
     const { name } = await body(c.req);
     return c.json(await c.var.db.run<Workspace>("api_rename_workspace",
@@ -74,11 +100,11 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
 
   app.get("/workspaces/:id/statements", async (c) => c.json(pageWithErrors<Statement>(await c.var.db.run("api_statements",
     { p_user: c.var.user, p_workspace: uuid(c.req.param("id")), p_cursor: cursor(c.req.query("cursor")) }))));
-  app.post("/workspaces/:id/statements", async (c) => {
-    const { fileName, sizeBytes } = await body(c.req);
+  app.post("/statements", async (c) => {
+    const { fileName, sizeBytes, workspaceId } = await body(c.req);
     if (typeof sizeBytes !== "number" || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1) throw new Refused("INVALID_INPUT");
     const made = await c.var.db.run<{ statement: Row<Statement>; path: string }>("api_start_statement",
-      { p_user: c.var.user, p_workspace: uuid(c.req.param("id")), p_file_name: text(fileName, 255), p_size: sizeBytes });
+      { p_user: c.var.user, p_workspace: workspaceId == null ? null : uuid(workspaceId), p_file_name: text(fileName, 255), p_size: sizeBytes });
     const started: StartedUpload = { statement: withError<Statement>(made.statement), uploadUrl: await c.var.db.uploadUrl(made.path) };
     return c.json(started);
   });
@@ -111,40 +137,45 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     return c.body(null, 204);
   });
 
-  app.post("/workspaces/:id/reports", async (c) => {
-    const { statementIds, requestKey } = await body(c.req);
-    if (!Array.isArray(statementIds) || statementIds.length < 1 || statementIds.length > LIMITS.statementsPerReport)
-      throw new Refused("INVALID_INPUT", `Choose 1 to ${LIMITS.statementsPerReport} statements.`);
-    return c.json(withError<Report>(await c.var.db.run("api_make_report", { p_user: c.var.user, p_workspace: uuid(c.req.param("id")),
-      p_statements: statementIds.map(uuid), p_request_key: text(requestKey, 100) })));
+  app.get("/statements/:id/report", async (c) => {
+    const report = await c.var.db.run<Omit<Report, "statement"> & { statement: Row<Statement> }>("api_report",
+      { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
+    return c.json({ ...report, statement: withError<Statement>(report.statement) } satisfies Report);
   });
-  app.get("/reports", async (c) => {
-    const workspace = c.req.query("workspaceId");
-    return c.json(pageWithErrors<Report>(await c.var.db.run("api_reports",
-      { p_user: c.var.user, p_workspace: workspace ? uuid(workspace) : null, p_cursor: cursor(c.req.query("cursor")) })));
-  });
-  app.get("/reports/:id", async (c) =>
-    c.json(withError<Report>(await c.var.db.run("api_report", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
-  app.get("/reports/:id/file", async (c) => {
+  app.get("/statements/:id/report/file", async (c) => {
     const { path, title } = await c.var.db.run<{ path: string; title: string }>("api_report_file", { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
-    const file: ReportFile = { url: await c.var.db.downloadUrl(path, `${title.replace(/[^\p{L}\p{N} ,.-]/gu, "_")}.pdf`),
+    const file: ReportFile = { url: await c.var.db.downloadUrl(path, `${title.replace(/[^\p{L}\p{M}\p{N} ,.-]/gu, "_")}.pdf`),
       expiresAt: new Date(Date.now() + DOWNLOAD_SECONDS * 1000).toISOString() };
     return c.json(file);
-  });
-  app.delete("/reports/:id", async (c) => {
-    await c.var.db.run("api_delete_report", { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
-    return c.body(null, 204);
   });
 
   app.get("/credits", async (c) => c.json(await c.var.db.run<Page<CreditTransaction>>("api_credits",
     { p_user: c.var.user, p_cursor: cursor(c.req.query("cursor")) })));
 
-  // In the contract but not built yet (step 1G): DELETE /account, /packs, /payments, /statements/:id/support
-  const later = () => { throw new Refused("SERVICE_UNAVAILABLE", "This is not available yet."); };
-  app.delete("/account", later);
-  app.post("/statements/:id/support", later);
-  app.get("/packs", later);
-  app.on(["GET", "POST"], ["/payments", "/payments/:id"], later);
+  type Started = { payment: Payment; linkId: string | null; checkoutUrl: string | null };
+  app.post("/payments", async (c) => {
+    const { credits, requestKey } = await body(c.req);
+    if (typeof credits !== "number" || !Number.isInteger(credits) || credits < 1 || credits > LIMITS.creditsPerPayment)
+      throw new Refused("INVALID_INPUT", `Choose 1 to ${LIMITS.creditsPerPayment} credits.`);
+    if (typeof requestKey !== "string" || requestKey.length < 8 || requestKey.length > 100) throw new Refused("INVALID_INPUT");
+    const razorpay = new Razorpay(c.env.RAZORPAY_KEY_ID, c.env.RAZORPAY_KEY_SECRET, send); // first: no keys, no payment row
+    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_credits: credits, p_request_key: requestKey });
+    if (started.payment.status === "pending" && !started.checkoutUrl) {
+      // If this fails nothing is charged, and the same requestKey tries again
+      const link = await razorpay.createLink(started.payment, `${c.env.APP_URL}/billing?payment=${started.payment.id}`);
+      started = await c.var.db.run<Started>("payment_linked", { p_id: started.payment.id, p_link: link.id, p_url: link.url });
+    }
+    if (!started.checkoutUrl) throw new Refused("SERVICE_UNAVAILABLE", "The payment could not be started. You have not been charged.");
+    return c.json({ payment: started.payment, checkoutUrl: started.checkoutUrl } satisfies StartedPayment);
+  });
+  app.get("/payments", async (c) => c.json(await c.var.db.run<Page<Payment>>("api_payments",
+    { p_user: c.var.user, p_cursor: cursor(c.req.query("cursor")) })));
+  app.get("/payments/:id", async (c) => {
+    const read = () => c.var.db.run<Started>("api_payment", { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
+    let got = await read();
+    if (got.payment.status === "pending" && got.linkId && (await settle(c, [{ id: got.payment.id, linkId: got.linkId }]))) got = await read();
+    return c.json(got.payment);
+  });
 
   return app;
 }

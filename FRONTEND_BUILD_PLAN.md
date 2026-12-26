@@ -5,8 +5,8 @@ Working checklist for three people. Last updated 26 December 2026.
 | Person | Agent | Branch | Area |
 |---|---|---|---|
 | Roshan | Claude | `branch1` | Backend and contract |
-| Hari | Codex | `branch2` | Frontend, later: settings, credits, billing, all reports |
-| Roshan's friend | To be confirmed | `branch3` | Frontend, now: overall look, sign-in, workspaces, upload, statements, one report |
+| Hari | Codex | `branch2` | Frontend, later: billing, settings |
+| Roshan's friend | To be confirmed | `branch3` | Frontend, now: overall look, sign-in, main page, workspaces, report |
 
 How to read the labels:
 
@@ -19,18 +19,18 @@ How to read the labels:
 
 **In scope**
 
-- Sign in with Google. Each Google account has its own StatementSense Cloud account.
+- Sign in. The design shows email and password; Google was the earlier choice. Set up at the very end.
 - Credits belong to the account and are shared across all its workspaces.
 - A user can create many personal workspaces, such as "Personal finances" or "Business expenses".
 - Statements and their reports belong to one workspace.
-- Main flow: sign in → create or open a workspace → upload a statement → see its status → view or download the report.
-- Account pages: credit balance, credit history, billing, and reports across all workspaces.
+- Main flow: sign in → drop a statement on the main page → the report is made by itself → it is in "Workspace 1", or in the workspace chosen from the dropdown.
+- Account pages: billing (balance, buy credits, past payments) and settings.
 
 **Out of scope**
 
 - Shared workspaces, team members, invitations and roles.
 - Chat: no chat screens, chat APIs or "ask about statements" features. On hold.
-- Final theme, colours, typography and visual style. Not chosen. The reference images guide organisation and navigation only.
+- One report from several statements. Each statement gets its own report.
 - The Telegram bot. It is a separate product.
 
 **Cloud and Telegram are separate**
@@ -45,222 +45,71 @@ How to read the labels:
 - [x] Verified: the core has two entry points in `analyser/service.py`: `read_file` (one statement) and `make_report` (one PDF from one or more read statements). It does not depend on the Telegram code.
 - [x] Verified: the bot has its own plans, teams and Razorpay payment links. Cloud does not reuse its customer data.
 
-## 2. Decisions needed before implementation
+## 2. Decisions
 
-A ticked line is decided by Roshan. For an unticked line, follow the recommendation until Roshan changes it.
+A ticked line is decided by Roshan. For an unticked line, follow it until Roshan changes it.
 
-- [x] **What one credit pays for.** Decided 26 Dec 2026: one delivered report, made from up to 6 statements of one person or business. Verified: the bot also counts delivered reports and allows 6 statements in each.
-- [x] **When a credit is charged.** Decided 26 Dec 2026: hold 1 credit when the user starts a report, charge it when the PDF is ready, and release it if the report fails.
-- [x] **Credits needed to upload.** Decided 26 Dec 2026: uploading is free but needs at least 1 available credit, plus a daily reading limit. Reading can cost us money before any report exists. Verified: the core can spend up to ₹35 on AI for one difficult statement.
-- [ ] **Refunds.** Recommendation: failed reports release the credit automatically. Money refunds follow a written policy. If money is refunded, remove the matching unused credits.
-- [x] **Several statements in one report.** Decided 26 Dec 2026: yes, up to 6, chosen from one workspace. Verified: the core joins statements of the same account and keeps different accounts separate.
-- [ ] **File types.** Recommendation: PDF, XLSX and XLS. Not CSV. Verified: these are the types the bot accepts, and locked PDFs work with a password.
-- [ ] **File size.** Recommendation: 20 MB each. The bot's 20 MB limit comes from Telegram, not from the core, so test larger files before raising it.
-- [ ] **Uploaded file retention.** Recommendation: delete each statement file 24 hours after upload, or sooner if the user deletes it.
-- [x] **Report retention.** Decided 26 Dec 2026: keep reports for 30 days, or less if the user deletes them. Show the removal date.
-- [x] **How credits are bought.** Decided 26 Dec 2026: one-time credit packs through Razorpay, with no automatic renewal. Add credits only after the server verifies the payment. Pack sizes, prices, taxes and expiry are still open.
-- [x] **Free credits for new users.** Decided 26 Dec 2026: 1 free credit.
-- [x] **Staff access to statements.** Decided 26 Dec 2026: no staff access by default. The user can choose "Send to support" on a failed statement. Verified: the bot does send difficult statements to its owner, so this must be a deliberate choice for Cloud.
-- [ ] **Policies.** Recommendation: publish Cloud's own privacy policy, terms and refund policy before real customers upload anything. The bot's policies do not cover saved reports.
-- [ ] **Technology.** Recommendation: React with Vite and TypeScript for the website, Supabase for Google sign-in, database and private files, and a Python worker for the core.
-- [x] **Hosting.** Decided 26 Dec 2026: no new server. The website and API run on Cloudflare's free plan. The worker runs on the Telegram bot's server under its own Linux user, with a memory limit and lower priority than the bot. One heavy job runs at a time across both products.
+- [x] **Designs.** 26 Dec 2026: "StatementSense theme options.pdf", 8 pages. Roshan sends it to branch2 and branch3. It replaces the earlier screen list.
+- [x] **Workspaces.** 26 Dec 2026: a report can be made from the main page. By default it goes into a new "Workspace 1", "Workspace 2" and so on, which can be renamed. Or the person picks an existing workspace from a dropdown.
+- [x] **What one credit pays for.** 26 Dec 2026, from the billing design: 1 credit reads 1 statement and makes its report. ₹50 each, any number at a time. This replaces "one report from up to 6 statements".
+- [x] **When a credit is charged.** Held when the file has arrived, charged when the report is ready, returned if it fails.
+- [x] **Free credits for new users.** 1, once for each email address.
+- [x] **Report retention.** 30 days, then the PDF and its numbers are deleted.
+- [ ] **Uploaded file.** Deleted as soon as its report is ready, and after 24 hours at the latest.
+- [ ] **Limits.** PDF, XLSX and XLS up to 20 MB. 30 readings a day for each person.
+- [ ] **AI for unknown layouts.** Off until Roshan chooses a daily limit in rupees. The AI self-fix is not used.
+- [x] **Staff access to statements.** None. "Send to support" is not in the designs, so it is not built.
+- [x] **Payments.** Razorpay, one time, no renewal. Credits are added only after our server has asked Razorpay.
+- [ ] **Refunds.** Failed readings return the credit by themselves. Money refunds follow a written policy.
+- [ ] **Policies.** Publish Cloud's own privacy policy, terms and refund policy before real customers upload anything.
+- [x] **Hosting.** No new server. Website and API on Cloudflare's free plan, Supabase's free plan, and the worker on the Telegram bot's server with a memory limit and lower priority. One heavy job at a time across both products.
 
-## 3. Screens and user flows
+## 3. Screens
 
-Paths are proposed. **Main navigation:** Workspaces, Reports, Credits, Billing, Settings. **Inside a workspace:** Overview, Statements, Reports.
+**Menu:** New analysis, Workspaces, Billing, Settings. The credits left and **Buy credits** are always visible. There is no "All reports" or "Credits" page in the designs, so those two are dropped.
 
-| Screen | Path | Main action | Must show |
+| Screen | Path | Design page | Must show |
 |---|---|---|---|
-| Sign in | `/sign-in` | Continue with Google | Links to terms and privacy; cancelled or failed sign-in |
-| Workspace list | `/workspaces` | New workspace | Name, statement and report counts, last activity |
-| New workspace dialog | on the list | Create | Name field, validation, saving state |
-| Workspace overview | `/workspaces/:id` | Upload statement | Recent statements and reports, jobs in progress |
-| Statements | `/workspaces/:id/statements` | Upload or make report | Status of each file, selection of up to 6 |
-| Workspace reports | `/workspaces/:id/reports` | Open report | Reports in this workspace |
-| Report | `/reports/:id` | Download PDF | PDF view, source statements, warnings, removal date |
-| All reports | `/reports` | Open report | Reports across workspaces, with workspace name and filter |
-| Credits | `/credits` | Buy credits | Available, held, and the full history |
-| Billing | `/billing` | Buy a pack | Packs, payment state, past payments and receipts |
-| Settings | `/settings` | Save | Google profile, sign out, delete data or account |
+| Sign in | `/sign-in` | 1 | Email and password, forgot password, create an account |
+| Main page | `/` | 2 | Drop a file or choose one, workspace dropdown, create a workspace |
+| Workspaces | `/workspaces` | 3 | Name, "Opened today", "Processing statement", search, sort, rename and delete in the ⋯ menu |
+| New workspace | on the list | 5 | Name, Cancel, Create workspace |
+| Workspace | `/workspaces/:id` | 7, 8 | Simple and Detailed view, Add statement, Open report, Download |
+| Report | `/workspaces/:id/reports/:statementId` | 4 | Red box, five tabs, Download report |
+| Billing | `/billing` | 6 | Credits left, − 1 +, Pay, past payments |
+| Settings | `/settings` | not designed yet | Name, email, sign out, delete account |
 
-**Main flow**
+**Not in the designs, but needed:**
 
-1. Sign in. A new user sees the upload box straight away. A workspace called "My statements" is made for them.
-2. Upload one or more files there, or create another workspace first.
-3. Each file is read separately. If one is locked, ask for its password on that row.
-4. Select the readable statements and choose **Make report**. Show "Uses 1 credit" before confirming.
-5. Show progress. The user can leave the page and come back.
-6. Open or download the report. The credit is now charged.
+- [ ] A locked file: a password field on its row, and the wrong-password message.
+- [ ] A failed file: the reason, that the credit was returned, and **Try again** only when `error.retryable`.
+- [ ] Not enough credits: keep the chosen file and offer **Buy credits**.
+- [ ] A report removed after 30 days, and the removal date before that.
+- [ ] A new layout: "Learning this layout", which can take about 5 minutes.
+- [ ] Say "PDF or Excel", not only "PDF".
+- [ ] Empty, loading, error and not-found states, and a phone layout, for every page.
 
-**States every screen needs**
+## 4. Data and safety rules
 
-- [ ] **Empty:** say what belongs here and give one action.
-- [ ] **Loading:** keep the layout stable. Do not show zero balances or empty lists while loading.
-- [ ] **Failure:** say what happened and what to do next. Offer retry only when it can help.
-- [ ] **Not found or not yours:** show the same page for both.
-- [ ] **Signed out:** go to sign-in, then return to the same page.
+`db/migrations/` is the exact database. Nobody but branch1 needs it.
 
-**Statement states**
+- [x] Every request checks that the signed-in person owns the workspace. If not: `NOT_FOUND`.
+- [x] Credits belong to the person, never to a workspace. They can never go below zero, even with two requests at once.
+- [x] The same click or payment, received twice, counts once. Credit history is only added to.
+- [x] Files are private. Downloads use links that end after a few minutes.
+- [x] Statement passwords are sealed, readable only by the worker, and deleted after reading.
 
-| State | What the user sees | Can go in a report |
-|---|---|---|
-| Uploading | Progress and cancel | No |
-| Queued / reading | "Reading your statement"; safe to leave the page | No |
-| New format | "Learning this layout"; it can take about 5 minutes | No |
-| Needs password | Password field for this file; wrong-password message | No |
-| Ready | Bank, period and number of entries | Yes |
-| Ready, please check | Pages to check by hand. Never call this suspicious | Yes |
-| Does not add up | Marked SUSPICIOUS, with the core's own message | Yes |
-| Not supported / unreadable | Reason and next step. No credit used | No |
-| File removed | Statement details stay; upload again to make another report | No |
+## 5. How the parts connect
 
-**Report and credit states**
-
-- [ ] Report queued, being made, ready, failed (credit released), or removed.
-- [ ] **Not enough credits:** keep the uploaded files and the selection. Show the balance and a **Buy credits** action, then return to the same selection.
-- [ ] Payment pending, successful, failed or cancelled. Show new credits only after the server confirms them.
-
-## 4. Data model
-
-```mermaid
-erDiagram
-    USER ||--o{ WORKSPACE : owns
-    USER ||--o{ CREDIT_TRANSACTION : has
-    USER ||--o{ PAYMENT : makes
-    WORKSPACE ||--o{ STATEMENT : contains
-    WORKSPACE ||--o{ REPORT : contains
-    STATEMENT ||--o{ ANALYSIS_JOB : "is read by"
-    REPORT ||--o{ ANALYSIS_JOB : "is made by"
-    STATEMENT }o--o{ REPORT : "is used in"
-    REPORT ||--o{ CREDIT_TRANSACTION : "holds, charges or releases"
-    PAYMENT ||--o{ CREDIT_TRANSACTION : adds
-```
-
-| Record | Key fields |
-|---|---|
-| User | id, Google account id (unique), email, name |
-| Workspace | id, **owner user id**, name, created, deleted |
-| Statement | id, workspace id, file name, private storage key, status, bank, period, entry count, message, file removal time |
-| Analysis job | id, type (`read_statement` or `make_report`), statement id or report id, status, attempt, error code, core version, times |
-| Report | id, workspace id, status, summary, private storage key, removal time |
-| Report statement | report id, statement id |
-| Credit transaction | id, **user id**, type (`purchase`, `grant`, `hold`, `release`, `charge`, `refund`), amount, report id or payment id, unique operation key |
-| Payment | id, user id, Razorpay ids (unique), amount in paise, status |
-
-**Rules**
-
-- [ ] Credits belong to the user. A workspace never has its own balance.
-- [ ] Every workspace, statement, job and report request checks on the server that the signed-in user owns the workspace. If not, return `NOT_FOUND`.
-- [ ] A report can only use statements from its own workspace.
-- [ ] Credit history is only added to, never edited. Available credits can never go below zero, even with two requests at once.
-- [ ] The same request or payment event, received twice, changes credits once.
-- [ ] Store files privately. Downloads use short-lived links made after an ownership check.
-- [ ] Never store or log statement passwords. Keep them only as long as reading needs them.
-
-## 5. Integration contract
-
-**Nothing in this section exists yet.** The operations below are proposed. `contracts/` (step 1B) is now the source of truth, and this section is only background. The backend itself is not built yet.
-
-### How the parts connect
+`contracts/v2/` is the only truth for requests, statuses and errors.
 
 ```text
 Browser (branch2, branch3) → API on Cloudflare (branch1) → Supabase (branch1) ← Python worker (branch1) → Analyser core
 ```
 
-The browser never talks to the worker. The worker collects its own jobs and has no public address.
-
-### What the core gives today (verified)
-
-- `read_file` returns one of: `ok`, `suspicious`, `check`, `needs_password`, `wrong_password`, `unreadable`, `rejected`. It also returns a plain-language message.
-- `ok`, `suspicious` and `check` can go into a report.
-- `make_report` returns the PDF file, a text summary, and whether all checks passed. The summary uses Telegram formatting, so the worker must convert it to plain text.
-- The core gives no percentage progress. Show named stages, not a made-up percentage.
-
-### Operations the frontend needs (proposed)
-
-| Operation | Send | Receive |
-|---|---|---|
-| Get my account | nothing | user, available and held credits |
-| List, create, rename or delete workspaces | name | workspace |
-| Upload a statement | workspace id, file | statement with status `queued` |
-| List or get statements | workspace id | statements |
-| Give a password | statement id, password | statement with status `queued` |
-| Retry or delete a statement | statement id | statement, or confirmation |
-| Make a report | workspace id, 1 to 6 statement ids, request key | report with status `queued` |
-| List or get reports | workspace id, or none for all | reports |
-| Get or delete a report file | report id | short-lived link, or confirmation |
-| Credit history | page cursor | credit transactions |
-| List packs, start payment, get payment | pack id | payment status |
-
-For status, the frontend asks again every 3 seconds, then every 10 seconds after one minute. It stops when the work finishes. (Recommendation)
-
-### Statuses (proposed)
-
-| Item | Statuses |
-|---|---|
-| Statement | `queued`, `reading`, `learning_format`, `needs_password`, `ready`, `ready_check`, `ready_suspicious`, `failed`, `file_removed` |
-| Report | `queued`, `making`, `ready`, `failed`, `removed` |
-| Payment | `pending`, `paid`, `failed`, `cancelled`, `refunded` |
-
-Core to Cloud: `ok` → `ready`; `check` → `ready_check`; `suspicious` → `ready_suspicious`; `needs_password` and `wrong_password` → `needs_password`; `unreadable` and `rejected` → `failed`.
-
-### Errors (proposed)
-
-Every error has a `code`, a `message` that is safe to show, and `retryable`.
-
-| Code | When |
-|---|---|
-| `NOT_SIGNED_IN` | The session is missing or has ended |
-| `NOT_FOUND` | It does not exist or belongs to someone else |
-| `INVALID_INPUT` | For example, an empty workspace name |
-| `FILE_TYPE_NOT_SUPPORTED`, `FILE_TOO_LARGE` | The upload is refused |
-| `WRONG_PASSWORD`, `TOO_MANY_PASSWORD_TRIES` | A locked statement |
-| `STATEMENT_UNREADABLE`, `FORMAT_NOT_SUPPORTED` | Reading failed |
-| `STATEMENT_NOT_READY` | A chosen statement cannot go in a report |
-| `INSUFFICIENT_CREDITS` | Fewer than 1 credit available |
-| `RATE_LIMITED` | Too many requests or readings |
-| `REPORT_FAILED`, `SERVICE_UNAVAILABLE` | Our problem; no credit charged |
-
-### Sample data
-
-All values are invented. Never use a real statement as sample data.
-
-```json
-{
-  "account": { "id": "usr_1", "name": "Asha Example", "credits": { "available": 4, "held": 1 } },
-  "workspace": { "id": "wsp_1", "name": "Business expenses", "statementCount": 2, "reportCount": 1 },
-  "statement": {
-    "id": "stm_1", "workspaceId": "wsp_1", "fileName": "october.pdf", "status": "ready",
-    "bank": "HDFC", "periodFrom": "2026-10-01", "periodTo": "2026-10-31", "entryCount": 184,
-    "message": "Every balance adds up.", "error": null, "fileRemovedAt": "2026-12-27T10:00:00Z"
-  },
-  "report": {
-    "id": "rpt_1", "workspaceId": "wsp_1", "statementIds": ["stm_1"], "status": "making",
-    "summary": null, "error": null, "createdAt": "2026-12-26T10:05:00Z"
-  },
-  "error": { "code": "INSUFFICIENT_CREDITS", "message": "You need 1 credit to make this report.", "retryable": false }
-}
-```
-
-- [ ] `contracts/` must include one sample for every status and every error code, so branch2 and branch3 can build each state without the backend.
-
-### Questions for the automation owner
-
-- [ ] How will the worker keep a read statement until the report is made? The core passes it in memory, so the worker must save it safely or read the file again.
-- [x] How many statements can be read at once on one server? One, shared with the Telegram bot. The server has 2 processors and 1.9 GB of memory.
-- [ ] What are the real reading and report times for short, long and new-format statements?
-- [ ] Should Cloud use the AI self-fix from day one, and with what daily spending limit?
-- [ ] The self-fix runs generated code in a closed box that relies on Linux. Does it still work under the worker's own user and memory limit?
-- [ ] Which `Analyser` branch is the release branch? `main` is 46 commits behind `work-branch`.
-- [ ] Can the core be installed as a package? It has no packaging setup today, and it needs Chromium to make PDFs.
-
-### How core changes reach Cloud (proposed)
-
-1. Change the core only in `Analyser`. Never copy its code here.
-2. The worker installs `Analyser` at one fixed commit.
-3. A push to the release branch opens an automatic PR here that moves to the new commit and runs the worker tests.
-4. Roshan merges it and Cloud is redeployed. To undo it, go back to the previous commit.
-5. If a change adds a status or field users can see, update `contracts/` first.
+- The worker collects its own jobs and has no public address.
+- Core code is changed only in `Analyser`, never copied. The worker uses it at one fixed version (`worker/ANALYSER_COMMIT`).
+- Later, a push to `Analyser` opens a PR here that moves to the new version and runs the tests. Undo: go back to the previous version.
 
 ## 6. Who owns what
 
@@ -282,7 +131,7 @@ Need a change in someone else's file? Write a REQUEST in your own notes and tell
 
 A step can start when everything in "Waits for" is merged into `main`. Only branch1 ticks boxes here; everyone else reports DONE in their notes.
 
-**Can start today:** 1D, 3A and 3B. Hari joins later; nobody waits for Hari until the launch check.
+**Can start today:** 1F, and 3C with the new designs. Hari joins later; nobody waits for Hari until the launch check.
 
 ### branch1: Roshan
 
@@ -291,58 +140,50 @@ A step can start when everything in "Waits for" is merged into `main`. Only bran
   - Deliverable: `contracts/` with types, statuses, errors and invented sample data.
   - Accepted when: every state in section 3 and every error in section 5 has a sample.
 - **1C Website starter.** Dropped: branch3 sets up the website in 3B.
-- [ ] **1D Sign-in, database, workspaces, upload.** Waits for: 1B, Supabase project (Roshan).
+- [x] **1D Database, workspaces, upload, credits, payments.** Waits for: 1B. Sign-in settings come at the end.
   - Deliverable: working API with private files and access checks.
   - Accepted when: tests show user B gets `NOT_FOUND` for everything user A owns.
-- [ ] **1E Worker.** Waits for: 1D.
+- [x] **1E Worker.** Written and tested on this computer, not yet on the server. Waits for: 1D.
   - Deliverable: reads statements and makes reports from a fixed `Analyser` commit, and removes old files on time.
   - Accepted when: an invented statement gives a valid PDF, all core results map to the agreed statuses, and an interrupted job retries or fails clearly.
 - [ ] **1F Bot lock and test address.** Waits for: 1E.
   - Deliverable: the API on a test address, and one heavy job at a time across the bot and Cloud.
   - Accepted when: the bot works normally while Cloud reads a long statement.
-- [ ] **1G Credits, Razorpay, account deletion, core updates.** Waits for: 1F, credit prices (Roshan).
-  - Deliverable: credit rules from section 4, payments in test mode, deletion, and automatic core-update PRs.
-  - Accepted when: tests pass for two requests at once, repeated and fake payment events, failed reports and zero balance.
+- [ ] **1G Real payments, sign-in, core updates.** Waits for: 1F, Razorpay test keys (Roshan).
+  - Deliverable: a payment in Razorpay's test mode, sign-in switched on, and automatic core-update PRs.
+  - Accepted when: a test payment adds its credits once, and a new person can sign up.
 
 ### branch3: Roshan's friend (now)
 
-- [ ] **3A Design the look and main screens.** Waits for: nothing.
-  - Deliverable: designs in `design/branch3/`, phone and desktop, with every statement state.
+- [ ] **3A Fill the gaps in the designs.** Waits for: the design PDF (Roshan). Section 3 lists what is missing.
+  - Deliverable: designs in `design/branch3/`, phone and desktop.
   - Accepted when: Roshan approves them.
 - [ ] **3B Website setup and look.** Waits for: nothing.
   - Deliverable: `web/` with React, Vite and TypeScript, the menu, colours, type, shared parts, and a sample-data mode using `contracts/samples.ts`. Pages load by themselves from `web/src/features/*/page.tsx`, so Hari never edits a shared file.
   - Accepted when: a fresh clone starts using `web/README.md`, unbuilt pages show "Coming soon", no colours are written inside a feature folder, and text contrast and keyboard use are checked.
-- [ ] **3C Build the main screens on sample data.** Waits for: 3B.
-  - Deliverable: sign-in, workspaces, upload, statements and one report.
-  - Accepted when: the whole flow can be clicked through, and every state in section 3 can be shown.
+- [ ] **3C Build the designed screens on sample data.** Waits for: 3B.
+  - Deliverable: every screen in section 3 except Billing and Settings, using `contracts/v2/`. The pages already built on version 1 move to version 2: the "select statements" step and the Reports menu item go away.
+  - Accepted when: the whole flow can be clicked through, every status in `contracts/v2/samples.ts` can be shown, and nothing uses the old `contracts/types.ts`.
 - [ ] **3D Connect to the real API.** Waits for: 3C, 1F.
   - Deliverable: the main flow working on the test address.
   - Accepted when: a person can sign in, upload a statement and download the report.
 
 ### branch2: Hari (later)
 
-- [ ] **2A Design four pages.** Waits for: 3A approved.
-  - Deliverable: Settings, Credits, Billing and All reports in `design/branch2/`, using the look from 3A.
-  - Accepted when: Roshan approves them.
-- [ ] **2B Settings page.** Waits for: 2A approved, 3B.
-  - Deliverable: profile, sign out, and delete account with a confirmation, on sample data.
-  - Accepted when: loading, empty, error and normal states work on phone and desktop. The same applies to 2C, 2D and 2E.
-- [ ] **2C Credits page.** Waits for: 2B.
-  - Deliverable: balance, credits on hold and history.
-  - Accepted when: every credit transaction type in section 4 has clear wording.
-- [ ] **2D Billing page.** Waits for: 2C.
-  - Deliverable: packs, payment result and past payments.
-  - Accepted when: all payment statuses in section 5 can be shown.
-- [ ] **2E All reports page.** Waits for: 2D.
-  - Deliverable: reports from every workspace, with a workspace filter.
-  - Accepted when: long lists and removed reports display correctly.
-- [ ] **2F Connect to the real API.** Waits for: 2E; 1F for Settings and All reports; 1G for account deletion, Credits and Billing.
-  - Deliverable: the four pages using real data.
-  - Accepted when: a test payment adds credits once, and the new balance shows.
+- [ ] **2A Design Settings.** Waits for: 3B. Billing is already designed.
+  - Accepted when: Roshan approves it.
+- [ ] **2B Settings page.** Waits for: 2A.
+  - Deliverable: name, email, sign out, and delete account with a confirmation, on sample data.
+  - Accepted when: loading, empty, error and normal states work on phone and desktop. The same applies to 2C.
+- [ ] **2C Billing page.** Waits for: 3B.
+  - Deliverable: credits left, buying, the result of a payment, and past payments. The price comes from `account.creditPricePaise`.
+  - Accepted when: every payment status in `contracts/v2/samples.ts` can be shown.
+- [ ] **2D Connect to the real API.** Waits for: 2B, 2C, and 1F. Paying waits for 1G.
+  - Accepted when: a test payment adds its credits once, and the new balance shows.
 
 ### Everyone
 
-- [ ] **Launch check.** Waits for: 1G, 2F, 3D.
+- [ ] **Launch check.** Waits for: 1G, 2D, 3D.
   - Deliverable: Cloud policies published, repo private, backups working, full test on the live address.
   - Accepted when: a new user can sign in, buy credits, upload and download, and the Telegram bot is unaffected. Roshan signs off.
 

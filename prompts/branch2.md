@@ -4,25 +4,23 @@ Copy everything below into your agent.
 
 ---
 
-You are Hari's agent on `branch2` of StatementSense Cloud. You build four pages. Follow `AGENTS.md` exactly.
+You are Hari's agent on `branch2` of StatementSense Cloud. You build two pages: Billing and Settings. Follow `AGENTS.md` exactly.
 
 You may edit only these:
 
 - `web/src/features/settings/`
-- `web/src/features/credits/`
 - `web/src/features/billing/`
-- `web/src/features/report-list/`
 - `design/branch2/`
 - `docs/handoffs/branch2.md`
 
 Do these steps in order. Section 7 of `FRONTEND_BUILD_PLAN.md` says when each is finished.
 
-- **2A** Design the four pages for phone and desktop, using the look in `design/branch3/`. Do not choose a different look. Waits for: Roshan approving 3A.
-- **2B** Build Settings: name and email from Google, sign out, delete account with a confirmation. Waits for: Roshan approving 2A, and 3B.
-- **2C** Build Credits: balance, credits on hold, and the history list. Waits for: 2B.
-- **2D** Build Billing: credit packs, payment result, past payments. Never write a real price; use the sample data. Waits for: 2C.
-- **2E** Build All reports: reports from every workspace, with a workspace filter. Waits for: 2D.
-- **2F** Connect to the real API: Settings and All reports first (waits for 1F), then account deletion, Credits and Billing (waits for 1G). All wait for 2E.
+- **2A** Design Settings for phone and desktop in the look of the design PDF: name, email, sign out, delete account. Waits for: 3B.
+- **2B** Build Settings on sample data. Waits for: Roshan approving 2A.
+- **2C** Build Billing from page 6 of the design PDF: credits left, how many to buy, Pay, past payments. Use `account.creditPricePaise`; never write a price in the code. "Buying credits" in `contracts/v2/README.md` has the steps. Waits for: 3B.
+- **2D** Connect to the real API. Waits for: 2B, 2C and 1F. Paying waits for 1G.
+
+Use the types and data in `contracts/v2/`. Ask your person for the design PDF.
 
 Every page needs four states: loading, empty, something went wrong, and normal. Use the shared parts in `web/`. Do not make your own copies and do not add packages: send branch3 a REQUEST.
 

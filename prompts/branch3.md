@@ -18,11 +18,13 @@ You may edit only these:
 
 Do these steps in order. Section 7 of `FRONTEND_BUILD_PLAN.md` says when each is finished.
 
-- **3A** Design the overall look, and these screens for phone and desktop: sign in, workspaces, new workspace, workspace overview, statements and upload, one report. Include every state in section 3: empty, loading, error, locked file, reading, learning a new format, ready, please check, SUSPICIOUS, unsupported file, file removed, not enough credits. Say that uploads are deleted after 24 hours and reports after 30 days. Waits for: nothing. **Start here.**
-- **3B** Set up the website in `web/` with React, Vite and TypeScript, then add the menu, the look and the shared parts. Use the types and data in `contracts/`, and never edit that folder. Load pages by themselves from `web/src/features/*/page.tsx`, so Hari can add pages without editing your files; show "Coming soon" until a page exists. Waits for: nothing. You can do this alongside 3A.
-- **3C** Build your screens on sample data. Waits for: 3B.
+- **3B** The website in `web/` is set up. Keep the shared parts and the look equal to the design PDF. The menu is: New analysis, Workspaces, Billing, Settings.
+- **3A** The PDF does not show everything. Section 3 of the plan lists what is missing, such as a locked file and a failed file. Design those in `design/branch3/`. You can do this alongside 3C.
+- **3C** Build the screens in section 3 of the plan, except Billing and Settings, from the design PDF and the sample data in `contracts/v2/samples.ts`. Read `contracts/v2/README.md` first: it explains each page step by step. **Start here.**
+  - The pages built earlier used the old contract. Move them to `contracts/v2/`. Remove selecting statements, "Make report", and the Reports menu item: every statement now gets its own report by itself.
+  - Main page: next to the upload box, a dropdown with "New workspace" chosen at first, then the person's workspaces.
 - **3D** Connect your screens to the real API. Waits for: 3C and 1F.
 
-If your person already has website code somewhere else, move it into `web/` first. The first screen after sign-in is the upload box: new users have 1 free credit and a ready-made workspace, uploads can be PDF or Excel, and the menu needs a Reports link. Do not build Settings, Credits, Billing or All reports: those are Hari's, on `branch2`. Hari uses your shared parts, so answer Hari's requests for packages and shared parts first.
+Ask your person for the design PDF if you do not have it. All money in the contract is in paise. Do not build Billing or Settings: those are Hari's, on `branch2`. Hari uses your shared parts, so answer Hari's requests first.
 
 Start by saying which step you are on, what you need from your person, and whether you are waiting for anyone.
