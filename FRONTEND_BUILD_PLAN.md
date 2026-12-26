@@ -4,7 +4,7 @@ Working checklist for three people. Last updated 26 December 2026.
 
 | Person | Agent | Branch | Area |
 |---|---|---|---|
-| Roshan | Claude | `branch1` | Backend, contract, and the website starter |
+| Roshan | Claude | `branch1` | Backend and contract |
 | Hari | Codex | `branch2` | Frontend, later: settings, credits, billing, all reports |
 | Roshan's friend | To be confirmed | `branch3` | Frontend, now: overall look, sign-in, workspaces, upload, statements, one report |
 
@@ -85,8 +85,8 @@ Paths are proposed. **Main navigation:** Workspaces, Reports, Credits, Billing, 
 
 **Main flow**
 
-1. Sign in. A new user sees an empty workspace list with one action: create a workspace.
-2. Open the workspace and upload one or more files.
+1. Sign in. A new user sees the upload box straight away. A workspace called "My statements" is made for them.
+2. Upload one or more files there, or create another workspace first.
 3. Each file is read separately. If one is locked, ask for its password on that row.
 4. Select the readable statements and choose **Make report**. Show "Uses 1 credit" before confirming.
 5. Show progress. The user can leave the page and come back.
@@ -159,7 +159,7 @@ erDiagram
 
 ## 5. Integration contract
 
-**Nothing in this section exists yet.** The operations below are proposed. In step 1B, Roshan turns them into `contracts/`. From then on, `contracts/` is the source of truth and this section is only background.
+**Nothing in this section exists yet.** The operations below are proposed. `contracts/` (step 1B) is now the source of truth, and this section is only background. The backend itself is not built yet.
 
 ### How the parts connect
 
@@ -270,7 +270,7 @@ Nobody edits another person's files. `.github/owners.txt` is the exact list, and
 |---|---|
 | `contracts/`, `api/`, `db/`, `worker/` | branch1 |
 | The plan, `AGENTS.md`, `prompts/`, `scripts/`, `.github/`, everything not listed here | branch1 |
-| `web/` shared parts: menu, page links, buttons, styles, package list | branch1 until step 1C is merged, then branch3 |
+| `web/` shared parts: menu, page links, buttons, styles, package list | branch3 |
 | `web/src/features/sign-in/`, `workspaces/`, `statements/`, `report/` | branch3 |
 | `web/src/features/settings/`, `credits/`, `billing/`, `report-list/` | branch2 |
 | `design/branch2/`, `docs/handoffs/branch2.md` | branch2 |
@@ -282,17 +282,15 @@ Need a change in someone else's file? Write a REQUEST in your own notes and tell
 
 A step can start when everything in "Waits for" is merged into `main`. Only branch1 ticks boxes here; everyone else reports DONE in their notes.
 
-**Can start today:** 1B and 3A. Hari joins later; nobody waits for Hari until the launch check.
+**Can start today:** 1D, 3A and 3B. Hari joins later; nobody waits for Hari until the launch check.
 
 ### branch1: Roshan
 
 - [x] **1A Rules, prompts and file check.** Waits for: nothing.
-- [ ] **1B Contract.** Waits for: nothing.
+- [x] **1B Contract.** Waits for: nothing.
   - Deliverable: `contracts/` with types, statuses, errors and invented sample data.
   - Accepted when: every state in section 3 and every error in section 5 has a sample.
-- [ ] **1C Website starter.** Waits for: 1B.
-  - Deliverable: `web/` that runs, with a menu, links to every page, plain shared parts and a sample-data mode.
-  - Accepted when: a fresh clone starts using only the README, every page link opens ("Coming soon" until its owner builds it), and a page appears by itself when its owner adds `page.tsx` to their feature folder, with no shared file to edit. `web/` then passes to branch3.
+- **1C Website starter.** Dropped: branch3 sets up the website in 3B.
 - [ ] **1D Sign-in, database, workspaces, upload.** Waits for: 1B, Supabase project (Roshan).
   - Deliverable: working API with private files and access checks.
   - Accepted when: tests show user B gets `NOT_FOUND` for everything user A owns.
@@ -311,9 +309,9 @@ A step can start when everything in "Waits for" is merged into `main`. Only bran
 - [ ] **3A Design the look and main screens.** Waits for: nothing.
   - Deliverable: designs in `design/branch3/`, phone and desktop, with every statement state.
   - Accepted when: Roshan approves them.
-- [ ] **3B Build the look into the shared parts.** Waits for: 3A approved, 1C.
-  - Deliverable: colours, type and shared parts in `web/`.
-  - Accepted when: no colours are written inside a feature folder, and text contrast and keyboard use are checked.
+- [ ] **3B Website setup and look.** Waits for: nothing.
+  - Deliverable: `web/` with React, Vite and TypeScript, the menu, colours, type, shared parts, and a sample-data mode using `contracts/samples.ts`. Pages load by themselves from `web/src/features/*/page.tsx`, so Hari never edits a shared file.
+  - Accepted when: a fresh clone starts using `web/README.md`, unbuilt pages show "Coming soon", no colours are written inside a feature folder, and text contrast and keyboard use are checked.
 - [ ] **3C Build the main screens on sample data.** Waits for: 3B.
   - Deliverable: sign-in, workspaces, upload, statements and one report.
   - Accepted when: the whole flow can be clicked through, and every state in section 3 can be shown.
