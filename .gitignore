@@ -1,0 +1,26 @@
+# Private: statements, reports, passwords, keys
+.env
+.env.*
+!.env.example
+*.pdf
+*.xls
+*.xlsx
+passwords.txt
+*.pem
+*.key
+
+# Installed and generated files
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.venv/
+__pycache__/
+.pytest_cache/
+logs/
+*.log
+
+.DS_Store
+.claude/settings.local.json
