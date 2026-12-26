@@ -19,7 +19,7 @@ const results: Record<PaymentStatus, { title: string, text: string }> = {
 const paymentId = () => new URLSearchParams(window.location.search).get('payment')
 
 export default function BillingPage() {
-  const person = useLoaded('billing account', () => backend.account())
+  const person = useLoaded('account', () => backend.account())
   const first = useLoaded('payments', () => backend.payments())
   const [returned] = useState(paymentId)
   const back = useLoaded(returned && `payment ${returned}`, () => backend.payment(returned!), item => item.status === 'pending')
@@ -55,8 +55,9 @@ export default function BillingPage() {
   }
   const failed = person.error || first.error
 
-  return <section className="content-screen" aria-labelledby="billing-title">
-    {!failed && (!person.value || !first.value) ? <div className="state-panel" role="status"><h1 id="billing-title">Billing</h1>Loading your credits and payments…</div>
+  return <section className="content-screen billing-screen" aria-labelledby="billing-title">
+    <p className="page-name">Billing</p>
+    {!failed && (!person.value || !first.value) ? <p className="loading-note" id="billing-title" role="status">Loading your credits and payments…</p>
       : failed || !person.value ? <div className="state-panel" role="alert"><strong id="billing-title">We could not load your billing</strong><p>Your credits are safe. {failed?.message}</p><button className="outline-button" onClick={() => { person.reload(); first.reload() }}>Try again</button></div>
       : <>
         {status && <div className={`state-panel payment-result status-${status}`} role="status"><strong>{results[status].title}</strong><p>{results[status].text}</p></div>}
@@ -65,13 +66,13 @@ export default function BillingPage() {
           <div className="billing-balance"><h1 id="billing-title">{credits(person.value.credits.available)} left</h1><p>One credit makes one report, from up to {LIMITS.filesPerReport} statements. {rupees(person.value.creditPricePaise)} each.</p>{person.value.credits.held > 0 && <p>{credits(person.value.credits.held)} more on hold for a report being made.</p>}</div>
           <form className="panel buy-panel" onSubmit={event => { event.preventDefault(); void pay() }}>
             <div className="buy-row"><label htmlFor="credit-count">Credits to buy</label><div className="stepper"><button type="button" className="outline-button" aria-label="One less" disabled={count <= 1} onClick={() => change(String(Math.min(count, LIMITS.creditsPerPayment + 1) - 1))}>−</button><input id="credit-count" inputMode="numeric" autoComplete="off" maxLength={3} value={amount} onChange={event => change(event.target.value)} aria-invalid={!valid} aria-describedby="buy-message"/><button type="button" className="outline-button" aria-label="One more" disabled={count >= LIMITS.creditsPerPayment} onClick={() => change(String(count + 1))}>+</button></div></div>
-            <button type="submit" className="primary-button" disabled={!valid || busy}>{valid ? `Pay ${rupees(count * person.value.creditPricePaise)}` : 'Pay'}</button>
+            <button type="submit" className="green-button" disabled={!valid || busy}>{valid ? `Pay ${rupees(count * person.value.creditPricePaise)}` : 'Pay'}</button>
             <p id="buy-message" className="buy-message" role="status">{!valid ? `Choose 1 to ${LIMITS.creditsPerPayment} credits.` : problem || 'You pay on Razorpay’s secure page.'}</p>
           </form>
         </div>
         <h2 className="payments-title">Past payments</h2>
-        {list.length === 0 ? <div className="statement-list"><div className="empty-list">No payments yet. They appear here after you buy credits.</div></div>
-          : <ul className="statement-list payment-list">{list.map(item => <li className="statement-row" key={item.id}><time dateTime={item.createdAt}>{day(item.createdAt)}</time><span>{credits(item.credits)}</span>{item.status !== 'paid' && <span className={`status-pill status-${item.status}`}>{statusText[item.status]}</span>}<strong>{rupees(item.amountPaise)}</strong></li>)}</ul>}
+        {list.length === 0 ? <p className="no-payments">No payments yet. They appear here after you buy credits.</p>
+          : <ul className="payment-list">{list.map(item => <li key={item.id}><time dateTime={item.createdAt}>{day(item.createdAt)}</time><span>{credits(item.credits)}</span>{item.status !== 'paid' && <span className={`status-pill status-${item.status}`}>{statusText[item.status]}</span>}<strong>{rupees(item.amountPaise)}</strong></li>)}</ul>}
         {next && <button className="outline-button" disabled={busy} onClick={showMore}>Show more</button>}
         {moreProblem && <p className="error" role="alert">{moreProblem}</p>}
       </>}

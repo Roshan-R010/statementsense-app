@@ -1,20 +1,38 @@
-/* Layout only: colours come from web/src/style.css */
-.billing-top{display:grid;grid-template-columns:1fr minmax(280px,360px);gap:32px;align-items:center;margin-bottom:44px}
-.billing-balance h1{font-size:clamp(34px,5vw,52px);margin:0 0 10px}
-.billing-balance p{margin:6px 0 0;font-size:14px;line-height:1.55;opacity:.75}
-.billing-top .buy-panel{min-height:0;align-content:start;display:grid;gap:16px}
-.buy-row{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.buy-row label{font-size:13px;font-weight:700}
-.stepper{display:flex;align-items:center;gap:6px}
-.stepper .outline-button{width:40px;height:40px;padding:0;justify-content:center;font-size:18px}
-.stepper .outline-button:disabled{opacity:.4;cursor:not-allowed}
-.stepper input{width:52px;height:40px;border:0;background:transparent;color:inherit;text-align:center;font-weight:700;font-size:16px}
-.buy-panel .primary-button{width:100%;padding:13px 20px}
-.buy-message{margin:0;font-size:12px;line-height:1.5;opacity:.75}
-.payments-title{font:800 16px Manrope,sans-serif;margin:0 0 14px}
-.payment-list{list-style:none;margin:0;padding:0}
-.payment-list .statement-row{align-items:center;font-size:13px}
-.payment-list time{width:170px;opacity:.75}
-.payment-list strong{margin-left:auto}
-.content-screen .payment-result{min-height:0;padding:18px 22px;margin-bottom:28px;gap:5px}
-@media(max-width:750px){.billing-top{grid-template-columns:1fr;gap:24px}.payment-list .statement-row{flex-wrap:wrap;gap:4px 12px}.payment-list time{width:100%}}
+/* Page 6 of the design */
+.content-screen.billing-screen { max-width: 1440px; margin: 27px auto 0; padding: 0 35px 48px; }
+.billing-screen .page-name { margin: 0; color: #0f172a; font-size: 14px; font-weight: 500; line-height: 20px; }
+.billing-screen > .state-panel { margin: 24px 13px 0; }
+.billing-top { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin: 32px 13px 0; }
+.billing-balance h1 { margin: 0 0 8px; font-size: 60px; line-height: 1.15; }
+.billing-balance p { margin: 6px 0 0; color: #3d5468; font-size: 18px; line-height: 1.5; }
+.billing-screen .buy-panel { display: grid; flex: none; gap: 18px; width: 368px; min-height: 0; padding: 24px; border: 1px solid #c5dbec; border-radius: 16px; background: #eaf3fc; box-shadow: none; }
+.buy-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.buy-row label { font-size: 15px; font-weight: 500; }
+.stepper { display: flex; align-items: center; border: 1px solid #bcd3e4; border-radius: 12px; }
+.stepper .outline-button { width: 44px; min-height: 46px; padding: 0; border: 0; background: transparent; font-size: 20px; }
+.stepper .outline-button:disabled { opacity: .4; cursor: not-allowed; }
+.stepper input { width: 50px; height: 46px; border: 0; background: transparent; color: inherit; font-size: 17px; font-weight: 600; text-align: center; }
+.buy-panel .green-button { width: 100%; }
+.buy-message { margin: 0; color: #4b5f74; font-size: 13.5px; line-height: 1.5; }
+.payments-title { margin: 52px 13px 16px; font-size: 18px; font-weight: 600; }
+.payment-list { margin: 0; padding: 0; border-top: 1px solid #c5dbec; list-style: none; }
+.payment-list li { display: flex; align-items: center; gap: 14px; min-height: 53px; padding: 10px 13px; border-bottom: 1px solid #c5dbec; font-size: 15px; }
+.payment-list time { width: 181px; color: #4b5f74; }
+.payment-list strong { margin-left: auto; font-weight: 600; }
+.payment-list .status-pill { font-size: 13px; font-weight: 500; }
+.no-payments { margin: 0; padding: 26px 13px; border-top: 1px solid #c5dbec; color: #4b5f74; font-size: 15px; }
+.billing-screen > .outline-button { margin: 20px 13px 0; }
+.billing-screen .payment-result { min-height: 0; padding: 18px 22px; gap: 5px; font-size: 14.5px; }
+@media (max-width: 1000px) {
+  .billing-top { align-items: stretch; flex-direction: column; gap: 26px; }
+  .billing-screen .buy-panel { width: min(100%, 420px); }
+}
+@media (max-width: 750px) {
+  .content-screen.billing-screen { margin-top: 4px; padding: 0 18px 110px; }
+  .billing-screen .billing-top, .billing-screen .payments-title { margin-right: 0; margin-left: 0; }
+  .billing-balance h1 { font-size: 40px; }
+  .billing-balance p { font-size: 16px; }
+  .billing-screen .buy-panel { width: 100%; }
+  .payment-list li { flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; }
+  .payment-list time { width: 100%; }
+}

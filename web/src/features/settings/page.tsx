@@ -5,7 +5,7 @@ import './settings.css'
 const WORD = 'DELETE'
 
 export default function SettingsPage() {
-  const person = useLoaded('settings account', () => backend.account())
+  const person = useLoaded('account', () => backend.account())
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
   const [typed, setTyped] = useState('')
@@ -31,7 +31,7 @@ export default function SettingsPage() {
 
   return <section className="content-screen settings-screen" aria-labelledby="settings-title">
     <div className="page-heading"><div><h1 id="settings-title">Settings</h1><p>Your account and your data.</p></div></div>
-    {!person.error && !person.value ? <div className="state-panel" role="status">Loading your account…</div>
+    {!person.error && !person.value ? <p className="loading-note" role="status">Loading your account…</p>
       : !person.value ? <div className="state-panel" role="alert"><strong>We could not load your account</strong><p>{person.error?.message}</p><button className="outline-button" onClick={person.reload}>Try again</button></div>
       : <>
         <div className="panel"><h2>Account</h2><dl>{name && <div><dt>Name</dt><dd>{name}</dd></div>}<div><dt>Email</dt><dd>{person.value.email}</dd></div></dl><button className="outline-button" disabled={busy} onClick={leave}>Sign out</button></div>
