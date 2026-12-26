@@ -1,25 +1,47 @@
 import { useEffect, useState } from 'react'
-import { account, reports, workspaces } from '../../contracts/v2/samples'
+import { account, reports } from '../../contracts/v2/samples'
 import type { Report, Workspace } from '../../contracts/v2/types'
 import { Icon } from './components/Icon'
 import SignInPage from './features/sign-in/page'
 import UploadPage from './features/upload/page'
 import WorkspacesPage from './features/workspaces/page'
 import ReportPage from './features/report/page'
+import './workspace-index.css'
 
 type FeaturePage = React.ComponentType
 const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/page.tsx', { eager: true })
+const sampleWorkspaceNames = [
+  'Personal finances', 'ABC Traders', 'Visa agency',
+  'Family account', 'Business account', 'Freelance income',
+  'May–December 2026', 'Priya accounts', 'Rental payments',
+]
+const sampleOpenedDays = [0, 1, 2, 3, 3, 4, 5, 7, 7]
+const sampleWorkspaces: Workspace[] = sampleWorkspaceNames.map((name, index) => {
+  const openedAt = new Date(Date.now() - sampleOpenedDays[index] * 86_400_000).toISOString()
+  return {
+    id: index < 3 ? `wsp_${index + 1}` : `sample_workspace_${index + 1}`,
+    name,
+    reportCount: index === 0 ? 11 : index === 1 ? 1 : 0,
+    processing: name === 'Business account',
+    needsPassword: false,
+    createdAt: openedAt,
+    lastOpenedAt: openedAt,
+  }
+})
 
 export function App() {
   const [path, setPath] = useState(window.location.pathname)
-  const [workspaceList, setWorkspaceList] = useState<Workspace[]>(workspaces)
+  const [workspaceList, setWorkspaceList] = useState<Workspace[]>(sampleWorkspaces)
   const [localReports, setLocalReports] = useState<Report[]>([])
   const [dialog, setDialog] = useState(false)
   useEffect(() => { const onPop = () => setPath(window.location.pathname); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
 
   function navigate(next: string) { window.history.pushState({}, '', next); setPath(next); window.scrollTo(0, 0) }
   const allWorkspaces = workspaceList
-  const sampleReports: Report[] = [...Object.values(reports), { ...reports.ready, id: 'rpt_workspace_1', workspaceId: 'wsp_2', workspaceName: 'Workspace 1' }]
+  const sampleReports: Report[] = [
+    ...Object.values(reports).map(report => ({ ...report, workspaceName: 'Personal finances' })),
+    { ...reports.ready, id: 'rpt_workspace_1', workspaceId: 'wsp_2', workspaceName: 'ABC Traders' },
+  ]
   function createWorkspace(name: string) {
     const now = new Date().toISOString()
     const workspace: Workspace = { id: `sample_${Date.now()}`, name: name.trim(), reportCount: 0, processing: false, needsPassword: false, createdAt: now, lastOpenedAt: now }
@@ -53,8 +75,8 @@ export function App() {
     { path: '/workspaces', label: 'Workspaces', icon: 'grid' as const },
     { path: '/billing', label: 'Billing', icon: 'card' as const },
   ]
-  return <div className="app-shell">
-    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name="grid" size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button></aside>
+  return <div className={`app-shell ${path === '/workspaces' ? 'workspace-list-open' : ''}`}>
+    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name={path === '/workspaces' ? 'chart' : 'grid'} size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button>{path === '/workspaces' && <div className="sidebar-account"><span className="sidebar-avatar">AK</span><span>Arjun</span></div>}</aside>
     <main className="main"><header className="topbar"><span className="mobile-brand">StatementSense</span><span className="credit">{account.credits.available} credits <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
       {path === '/' || path === '/new-analysis' ? <UploadPage workspaces={allWorkspaces} onGenerate={generate} onCreate={() => setDialog(true)}/>
         : path === '/sign-in' ? <SignInPage onContinue={() => navigate('/')}/>

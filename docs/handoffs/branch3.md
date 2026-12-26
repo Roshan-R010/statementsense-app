@@ -14,3 +14,5 @@ DONE: Pulled branch3 through `6ed9b5d`, then updated branch3-owned sign-in, work
 
 WAITING: The design file `StatementSense theme options.pdf` is not in this checkout. Requested it from Roshan for exact visual matching.
 
+DONE: The design PDF was provided. Rebuilt only the Workspaces list from its page 3 reference: compact three-column cards, green action and logo, sidebar account footer, nine invented sample workspaces, relative opened dates, processing label, search and sort. The existing upload, workspace detail, report, Billing and Settings pages were not redesigned. `npm run build` passes and the browser shows all nine cards with working search. Next: wait for approval of this page before designing the next page.
+
