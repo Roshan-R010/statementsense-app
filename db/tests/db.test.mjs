@@ -115,6 +115,36 @@ test("two reports at once with 1 credit: only one is made", async () => {
   assert.deepEqual(await balance(p), { available: 0, held: 1 });
 });
 
+// The first request is still unfinished when the second arrives, every time: no luck involved.
+async function overlapping(first, second) {
+  const a = await pool.connect();
+  const b = await pool.connect();
+  try {
+    const sql = "select * from make_report($1, $2, $3, $4)";
+    await a.query("begin");
+    const one = (await a.query(sql, first)).rows[0];
+    const waiting = b.query(sql, second).then((r) => r.rows[0], (e) => e);
+    await new Promise((done) => setTimeout(done, 300));
+    await a.query("commit");
+    return [one, await waiting];
+  } finally { a.release(); b.release(); }
+}
+
+test("overlapping requests for different statements cannot spend the same credit", async () => {
+  const p = await person();
+  const [s1, s2] = [await ready(p), await ready(p)];
+  const [, second] = await overlapping([p.id, p.workspace, [s1], randomUUID()], [p.id, p.workspace, [s2], randomUUID()]);
+  assert.equal(second.message, "INSUFFICIENT_CREDITS");
+  assert.deepEqual(await balance(p), { available: 0, held: 1 });
+});
+
+test("an overlapping repeat of the same click gives the same report", async () => {
+  const p = await person();
+  const args = [p.id, p.workspace, [await ready(p)], randomUUID()];
+  const [first, second] = await overlapping(args, args);
+  assert.equal(second.id, first.id);
+});
+
 test("the same click sent again gives the same report", async () => {
   const p = await person();
   const s = await ready(p);
