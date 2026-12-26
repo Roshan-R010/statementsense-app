@@ -17,5 +17,4 @@
 .payment-list time{width:170px;opacity:.75}
 .payment-list strong{margin-left:auto}
 .content-screen .payment-result{min-height:0;padding:18px 22px;margin-bottom:28px;gap:5px}
-.sample-controls{margin-top:36px}
 @media(max-width:750px){.billing-top{grid-template-columns:1fr;gap:24px}.payment-list .statement-row{flex-wrap:wrap;gap:4px 12px}.payment-list time{width:100%}}
