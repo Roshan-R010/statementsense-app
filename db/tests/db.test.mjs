@@ -18,7 +18,7 @@ async function person(credits = 1) {
   return id;
 }
 const balance = (p) => one("select * from credit_balance($1)", [p]);
-const start = async (p, w = null, name = "october.pdf", size = 1000) => (await fn("api_start_statement", p, w, name, size)).statement;
+const start = async (p, w = null, name = "october.pdf", size = 1000, key = randomUUID()) => (await fn("api_start_statement", p, w, name, size, key)).statement;
 const uploaded = (p, id) => fn("api_statement_uploaded", p, id, 1000);
 async function queued(p, w) { const s = await start(p, w); await uploaded(p, s.id); return s; }
 const get = (p, id) => fn("api_statement", p, id);
@@ -43,22 +43,91 @@ test("a new user has 1 free credit and no workspace; the same email gets it only
   assert.deepEqual(await balance(again), { available: 0, held: 0 });
 });
 
+async function made(p, w) { const s = await queued(p, w); await work(good); return s; }
+
 test("no workspace chosen: Workspace 1, 2, 3, filling gaps and skipping names in use", async () => {
-  const p = await person();
+  const p = await person(9);
   const names = [];
-  for (let i = 0; i < 3; i++) names.push((await start(p)).workspaceName);
+  for (let i = 0; i < 3; i++) names.push((await made(p)).workspaceName);
   assert.deepEqual(names, ["Workspace 1", "Workspace 2", "Workspace 3"]);
   const second = (await fn("api_workspaces", p)).find((w) => w.name === "Workspace 2");
   await fn("api_rename_workspace", p, second.id, "Shop");
   await fn("api_create_workspace", p, "WORKSPACE 2");
-  assert.equal((await start(p)).workspaceName, "Workspace 4");
+  assert.equal((await made(p)).workspaceName, "Workspace 4");
   assert.equal((await start(p, second.id)).workspaceName, "Shop");
 });
 
-test("two uploads at once get two different workspaces", async () => {
+test("clicking many times: the same click makes one, and different clicks leave only the last", async () => {
+  const p = await person(9);
+  const key = randomUUID();
+  const same = await Promise.all(Array.from({ length: 10 }, () => start(p, null, "a.pdf", 9, key)));
+  assert.equal(new Set(same.map((s) => s.id)).size, 1);
+  await Promise.all(Array.from({ length: 8 }, () => start(p)));
+  const all = await fn("api_workspaces", p);
+  assert.deepEqual(all.map((w) => [w.name, w.statementCount]), [["Workspace 1", 1]]);
+  await refuses(uploaded(p, same[0].id), "NOT_FOUND");
+  const other = await person();
+  assert.notEqual((await start(other, null, "a.pdf", 9, key)).id, same[0].id, "another person's key means nothing");
+});
+
+test("one report at a time, also in another workspace, by password or by retry", async () => {
+  const p = await person(9);
+  const [w1, w2] = [await fn("api_create_workspace", p, "One"), await fn("api_create_workspace", p, "Two")];
+  const locked = await queued(p, w1.id);
+  await work({ status: "needs_password" });
+  const broken = await queued(p, w1.id);
+  await work({ status: "failed", error: "SERVICE_UNAVAILABLE" });
+  const busy = await queued(p, w1.id);
+  for (const status of ["queued", "reading", "learning_format", "building_report"]) {
+    await later(busy.id, `status = '${status}'`);
+    for (const w of [null, w1.id, w2.id]) await refuses(start(p, w), "REPORT_IN_PROGRESS");
+    await refuses(fn("api_give_password", p, locked.id, "x"), "REPORT_IN_PROGRESS");
+    await refuses(fn("api_retry_statement", p, broken.id), "REPORT_IN_PROGRESS");
+  }
+  assert.deepEqual(await balance(p), { available: 7, held: 2 });
+  await start(await person());  // nobody else has to wait
+  await fn("api_delete_statement", p, busy.id);
+  await fn("api_retry_statement", p, broken.id);
+});
+
+test("two started at the same moment: only one runs", async () => {
+  const p = await person(9);
+  const ids = [];
+  for (let i = 0; i < 4; i++) { ids.push((await queued(p)).id); await work({ status: "failed", error: "SERVICE_UNAVAILABLE" }); }
+  const second = await overlapping("select api_retry_statement($1, $2)", [p, ids[0]], [p, ids[1]]);
+  assert.equal(second.message, "REPORT_IN_PROGRESS");
+  const rest = await Promise.allSettled(ids.slice(1).map((id) => fn("api_retry_statement", p, id)));
+  assert.ok(rest.every((r) => r.reason?.message === "REPORT_IN_PROGRESS"));
+  assert.deepEqual(await balance(p), { available: 8, held: 1 });
+});
+
+test("20 uploads an hour, even when nothing is ever read", async () => {
   const p = await person();
-  const names = (await Promise.all([1, 2, 3, 4].map(() => start(p)))).map((s) => s.workspaceName).sort();
-  assert.deepEqual(names, ["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4"]);
+  for (let i = 0; i < 20; i++) await start(p, null, "big.pdf", 20971520);
+  await refuses(start(p), "RATE_LIMITED");
+  assert.equal((await fn("api_workspaces", p)).length, 1);
+});
+
+test("stray files are swept up, wanted ones stay", async () => {
+  const p = await person();
+  const s = await start(p);
+  const { path } = await fn("api_statement_file", p, s.id);
+  await admin.query("insert into storage.objects (bucket_id, name, created_at) values ('files', 'stray.pdf', now() - interval '1 hour'), ('files', 'new.pdf', now()), ('files', $1, now() - interval '1 hour')", [path]);
+  const files = await fn("clean_up");
+  assert.deepEqual([files.includes("stray.pdf"), files.includes("new.pdf"), files.includes(path)], [true, false, false]);
+  await admin.query("delete from storage.objects");
+  await fn("files_deleted", files);
+});
+
+test("one free credit for all spellings of an email address", async () => {
+  const n = randomUUID().slice(0, 8);
+  const got = [];
+  for (const email of [`asha.${n}@gmail.com`, `asha${n}@gmail.com`, `As.ha${n}+2@googlemail.com`, `asha${n}@example.com`, `asha.${n}@example.com`]) {
+    const id = randomUUID();
+    await admin.query("insert into auth.users values ($1, $2)", [id, email]);
+    got.push((await balance(id)).available);
+  }
+  assert.deepEqual(got, [1, 0, 0, 1, 1]);
 });
 
 test("uploads: wrong type, too large, someone else's workspace, no credit", async () => {
@@ -71,6 +140,7 @@ test("uploads: wrong type, too large, someone else's workspace, no credit", asyn
   const s = await start(p);
   await refuses(start(await person(), s.workspaceId), "NOT_FOUND");
   await uploaded(p, s.id);
+  await work(good);
   await refuses(start(p), "INSUFFICIENT_CREDITS");
 });
 
@@ -133,18 +203,11 @@ async function overlapping(sql, first, second) {
     return await waiting;
   } finally { a.release(); b.release(); }
 }
-test("overlapping uploads cannot spend the same credit", async () => {
-  const p = await person();
-  const [s1, s2] = [await start(p), await start(p)];
-  const second = await overlapping("select api_statement_uploaded($1, $2, 9)", [p, s1.id], [p, s2.id]);
-  assert.equal(second.message, "INSUFFICIENT_CREDITS");
-  assert.deepEqual(await balance(p), { available: 0, held: 1 });
-});
-
 test("30 readings a day, also when the statements are deleted", async () => {
   const p = await person(50);
-  for (let i = 0; i < 30; i++) await fn("api_delete_statement", p, (await queued(p)).id);
+  for (let i = 0; i < 30; i++) await pool.query("delete from uploads_started"), await fn("api_delete_statement", p, (await queued(p)).id);
   assert.deepEqual(await balance(p), { available: 50, held: 0 });
+  await pool.query("delete from uploads_started");
   await refuses(start(p), "RATE_LIMITED");
 });
 
@@ -191,9 +254,10 @@ test("jobs: taken once each; a silent one is tried again once, then the credit i
 
 test("cleaning: old files, passwords that never came, 30-day reports, abandoned uploads", async () => {
   const p = await person(5);
-  const [locked, done, left] = [await queued(p), await queued(p), await start(p)];
+  const locked = await queued(p);
   await work({ status: "needs_password" });
-  await work(good);
+  const done = await made(p);
+  const left = await start(p);
   const lockedFile = (await fn("api_statement_file", p, locked.id)).path;
   await later(locked.id, "file_removed_at = now()");
   await later(done.id, "report_removed_at = now()");
@@ -232,7 +296,9 @@ test("a payment adds its credits once, at Rs 50 each", async () => {
   await fn("payment_linked", a.payment.id, "plink_1", "https://rzp.example/1");
   await Promise.all([1, 2, 3].map(() => fn("settle_payment", a.payment.id, "paid")));
   await fn("settle_payment", a.payment.id, "cancelled");
-  assert.deepEqual(await balance(p), { available: 4, held: 0 });
+  const late = (await fn("api_start_payment", p, 1, "click-0002")).payment.id;
+  for (const status of ["cancelled", "paid", "paid"]) await fn("settle_payment", late, status);
+  assert.deepEqual(await balance(p), { available: 5, held: 0 });
   assert.equal((await fn("api_payments", p)).items[0].status, "paid");
   for (const bad of [0, -1, 101, null]) await refuses(fn("api_start_payment", p, bad, randomUUID()), "INVALID_INPUT");
   await refuses(fn("api_payment", await person(), a.payment.id), "NOT_FOUND");

@@ -49,11 +49,13 @@ For the designs of 26 December 2026. What the website and backend send each othe
 ## Main page: from file to report
 
 1. Next to the upload box, show a dropdown: **New workspace** (chosen at first), then the names from `GET /api/workspaces`.
-2. `POST /api/statements` with the file's name and size, and `workspaceId`: `null` for a new workspace, or the chosen id. With `null` the backend makes "Workspace 1", "Workspace 2" and so on.
+2. `POST /api/statements` with the file's name and size, and `workspaceId`: `null` for a new workspace, or the chosen id. Make a new random `requestKey` for each file chosen, and send the same one when repeating: ten clicks then make one report. Also switch the button off after the first click. With `null` the backend makes "Workspace 1", "Workspace 2" and so on.
 3. Send the file itself to `uploadUrl` with `PUT`. Show the progress.
 4. `POST /api/statements/:id/uploaded`. Now it is queued and 1 credit is held.
 5. Open the workspace (`statement.workspaceId`), or stay and show the stage. The person can leave the page.
 6. When the status is in `HAS_REPORT`, offer **Open report** and **Download**. The workspace name can be changed at any time.
+
+**One report at a time.** While one is being made, in any workspace, steps 2 and 4, a password and a retry answer `REPORT_IN_PROGRESS`. Keep the chosen file and say so. A statement waiting for its password does not block. Starting a newer upload replaces an older one that never finished.
 
 No credits: step 2 or 4 answers `INSUFFICIENT_CREDITS`. Offer **Buy credits**. After buying within 2 hours, repeat step 4: the file need not be sent again.
 

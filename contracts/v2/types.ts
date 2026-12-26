@@ -34,6 +34,7 @@ export type ErrorCode =
   | "STATEMENT_UNREADABLE"
   | "FORMAT_NOT_SUPPORTED"
   | "INSUFFICIENT_CREDITS"
+  | "REPORT_IN_PROGRESS" // one at a time for each person, in all workspaces together
   | "RATE_LIMITED"
   | "SERVICE_UNAVAILABLE";
 
@@ -160,8 +161,9 @@ export interface StartUpload {
   fileName: string;
   sizeBytes: number;
   workspaceId: string | null; // null: a new "Workspace 1", "Workspace 2"... is made for it
+  requestKey: string; // a new random id for each file chosen; the same one when repeating the request
 }
-export interface StartedUpload { statement: Statement; uploadUrl: string }
+export interface StartedUpload { statement: Statement; uploadUrl: string | null } // null: the file has already arrived
 export interface GivePassword { password: string }
 export interface ReportFile { url: string; expiresAt: string }
 export interface StartPayment {

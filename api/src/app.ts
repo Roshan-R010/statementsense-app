@@ -26,7 +26,12 @@ function cursor(value: string | undefined): string | null {
   return value;
 }
 function text(value: unknown, longest: number, shown?: string): string {
-  if (typeof value !== "string" || value.length < 1 || value.length > longest) throw new Refused("INVALID_INPUT", shown);
+  // Control characters and broken letters: the database cannot store them
+  if (typeof value !== "string" || value.length < 1 || value.length > longest || /[\p{Cc}\p{Cs}]/u.test(value)) throw new Refused("INVALID_INPUT", shown);
+  return value;
+}
+function key(value: unknown): string {
+  if (typeof value !== "string" || !/^[\w-]{8,100}$/.test(value)) throw new Refused("INVALID_INPUT");
   return value;
 }
 async function body(request: { json(): Promise<unknown> }): Promise<Record<string, unknown>> {
@@ -101,11 +106,12 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   app.get("/workspaces/:id/statements", async (c) => c.json(pageWithErrors<Statement>(await c.var.db.run("api_statements",
     { p_user: c.var.user, p_workspace: uuid(c.req.param("id")), p_cursor: cursor(c.req.query("cursor")) }))));
   app.post("/statements", async (c) => {
-    const { fileName, sizeBytes, workspaceId } = await body(c.req);
+    const { fileName, sizeBytes, workspaceId, requestKey } = await body(c.req);
     if (typeof sizeBytes !== "number" || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1) throw new Refused("INVALID_INPUT");
-    const made = await c.var.db.run<{ statement: Row<Statement>; path: string }>("api_start_statement",
-      { p_user: c.var.user, p_workspace: workspaceId == null ? null : uuid(workspaceId), p_file_name: text(fileName, 255), p_size: sizeBytes });
-    const started: StartedUpload = { statement: withError<Statement>(made.statement), uploadUrl: await c.var.db.uploadUrl(made.path) };
+    const made = await c.var.db.run<{ statement: Row<Statement>; path: string | null; again: boolean }>("api_start_statement",
+      { p_user: c.var.user, p_workspace: workspaceId == null ? null : uuid(workspaceId), p_file_name: text(fileName, 255), p_size: sizeBytes, p_request_key: key(requestKey) });
+    const arrived = !made.path || made.statement.status !== "uploading" || (made.again && (await c.var.db.size(made.path)) !== null);
+    const started: StartedUpload = { statement: withError<Statement>(made.statement), uploadUrl: arrived ? null : await c.var.db.uploadUrl(made.path!) };
     return c.json(started);
   });
   app.post("/statements/:id/uploaded", async (c) => {
@@ -157,13 +163,18 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     const { credits, requestKey } = await body(c.req);
     if (typeof credits !== "number" || !Number.isInteger(credits) || credits < 1 || credits > LIMITS.creditsPerPayment)
       throw new Refused("INVALID_INPUT", `Choose 1 to ${LIMITS.creditsPerPayment} credits.`);
-    if (typeof requestKey !== "string" || requestKey.length < 8 || requestKey.length > 100) throw new Refused("INVALID_INPUT");
     const razorpay = new Razorpay(c.env.RAZORPAY_KEY_ID, c.env.RAZORPAY_KEY_SECRET, send); // first: no keys, no payment row
-    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_credits: credits, p_request_key: requestKey });
+    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_credits: credits, p_request_key: key(requestKey) });
     if (started.payment.status === "pending" && !started.checkoutUrl) {
       // If this fails nothing is charged, and the same requestKey tries again
-      const link = await razorpay.createLink(started.payment, `${c.env.APP_URL}/billing?payment=${started.payment.id}`);
-      started = await c.var.db.run<Started>("payment_linked", { p_id: started.payment.id, p_link: link.id, p_url: link.url });
+      const { id } = started.payment;
+      try {
+        const link = await razorpay.createLink(started.payment, `${c.env.APP_URL}/billing?payment=${id}`);
+        started = await c.var.db.run<Started>("payment_linked", { p_id: id, p_link: link.id, p_url: link.url });
+      } catch (e) {  // Razorpay takes each payment once: a second click at the same moment uses the first one's link
+        started = await c.var.db.run<Started>("api_payment", { p_user: c.var.user, p_id: id });
+        if (!started.checkoutUrl) throw e;
+      }
     }
     if (!started.checkoutUrl) throw new Refused("SERVICE_UNAVAILABLE", "The payment could not be started. You have not been charged.");
     return c.json({ payment: started.payment, checkoutUrl: started.checkoutUrl } satisfies StartedPayment);
@@ -173,7 +184,7 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   app.get("/payments/:id", async (c) => {
     const read = () => c.var.db.run<Started>("api_payment", { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
     let got = await read();
-    if (got.payment.status === "pending" && got.linkId && (await settle(c, [{ id: got.payment.id, linkId: got.linkId }]))) got = await read();
+    if (["pending", "cancelled"].includes(got.payment.status) && got.linkId && (await settle(c, [{ id: got.payment.id, linkId: got.linkId }]))) got = await read();
     return c.json(got.payment);
   });
 

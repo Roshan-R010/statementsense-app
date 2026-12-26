@@ -1,6 +1,6 @@
 import type { ApiError, ErrorCode } from "../../contracts/v2/types.ts";
 
-type Status = 400 | 401 | 402 | 404 | 413 | 415 | 422 | 429 | 503;
+type Status = 400 | 401 | 402 | 404 | 409 | 413 | 415 | 422 | 429 | 503;
 const ERRORS: Record<ErrorCode, [status: Status, message: string, retryable?: true]> = {
   NOT_SIGNED_IN: [401, "Please sign in again."],
   NOT_FOUND: [404, "We could not find that."],
@@ -13,6 +13,7 @@ const ERRORS: Record<ErrorCode, [status: Status, message: string, retryable?: tr
   STATEMENT_UNREADABLE: [422, "This statement could not be read."],
   FORMAT_NOT_SUPPORTED: [422, "This statement format is not supported yet."],
   INSUFFICIENT_CREDITS: [402, "You need 1 credit to do this."],
+  REPORT_IN_PROGRESS: [409, "Another report is being made. Wait until it is ready."],
   RATE_LIMITED: [429, "That is a lot of uploads for one day. Try again tomorrow.", true],
   SERVICE_UNAVAILABLE: [503, "Something went wrong on our side. Try again soon.", true],
 };

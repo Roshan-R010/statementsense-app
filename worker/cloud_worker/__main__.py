@@ -53,6 +53,9 @@ class Worker:
                 result = self.read(job, me, folder)
             except httpx.HTTPError:
                 raise  # Supabase cannot be reached: the job goes quiet and is tried again
+            except TimeoutError:  # not offered again: it would only block everyone for as long once more
+                log.error("job %s took too long", job["job"])
+                result = {"status": "failed", "error": "STATEMENT_UNREADABLE"}
             except Exception as e:  # noqa: BLE001
                 log.error("job %s failed: %s", job["job"], type(e).__name__)
                 result = {"status": "failed", "error": "SERVICE_UNAVAILABLE"}
@@ -104,7 +107,9 @@ class Worker:
         return json.loads((folder / "result.json").read_text(encoding="utf-8"))
 
     def clean(self) -> None:
-        while paths := self.store.run("clean_up"):
+        for _ in range(20):  # the rest next time: a file that will not go must not stop the reading
+            if not (paths := self.store.run("clean_up")):
+                return
             self.store.delete(paths)
             self.store.run("files_deleted", p_paths=paths)
 

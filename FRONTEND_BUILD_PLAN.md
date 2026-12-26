@@ -56,7 +56,8 @@ A ticked line is decided by Roshan. For an unticked line, follow it until Roshan
 - [x] **Free credits for new users.** 1, once for each email address.
 - [x] **Report retention.** 30 days, then the PDF and its numbers are deleted.
 - [ ] **Uploaded file.** Deleted as soon as its report is ready, and after 24 hours at the latest.
-- [ ] **Limits.** PDF, XLSX and XLS up to 20 MB. 30 readings a day for each person.
+- [x] **One report at a time** for each person, in all workspaces together. 26 Dec 2026.
+- [ ] **Limits.** PDF, XLSX and XLS up to 20 MB. 30 readings a day and 20 uploads an hour for each person.
 - [ ] **AI for unknown layouts.** Off until Roshan chooses a daily limit in rupees. The AI self-fix is not used.
 - [x] **Staff access to statements.** None. "Send to support" is not in the designs, so it is not built.
 - [x] **Payments.** Razorpay, one time, no renewal. Credits are added only after our server has asked Razorpay.
@@ -84,6 +85,7 @@ A ticked line is decided by Roshan. For an unticked line, follow it until Roshan
 - [ ] A locked file: a password field on its row, and the wrong-password message.
 - [ ] A failed file: the reason, that the credit was returned, and **Try again** only when `error.retryable`.
 - [ ] Not enough credits: keep the chosen file and offer **Buy credits**.
+- [ ] Another report is still being made: keep the chosen file and say so.
 - [ ] A report removed after 30 days, and the removal date before that.
 - [ ] A new layout: "Learning this layout", which can take about 5 minutes.
 - [ ] Say "PDF or Excel", not only "PDF".

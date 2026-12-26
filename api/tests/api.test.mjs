@@ -41,13 +41,17 @@ async function supabase(url, { method, headers, body }) {
   if (method === "GET" && pathname.startsWith("/storage/v1/object/info/files/")) return stored.has(path) ? json({ size: stored.get(path) }) : json({ error: "not_found" }, 400);
   throw new Error(`unexpected ${method} ${pathname}`);
 }
+let made = 0;  // Razorpay never uses a link number twice
+const nth = (n) => [...links.values()][n - 1];
 function razorpay(pathname, method, headers, body) {
   if (razorpayDown) return json({ error: {} }, 502);
   assert.equal(headers.authorization, `Basic ${btoa("rzp_test_1:rzp_secret")}`);
   assert.ok(!("apikey" in headers), "Supabase's key never goes to Razorpay");
   if (method === "POST") {
     const asked = JSON.parse(body);
-    const link = { id: `plink_${links.size + 1}`, short_url: `https://rzp.example/${links.size + 1}`, status: "created", amount: asked.amount, amount_paid: 0, asked };
+    if ([...links.values()].some((l) => l.asked.reference_id === asked.reference_id)) return json({ error: {} }, 400);  // as Razorpay does
+    const n = ++made;
+    const link = { id: `plink_${n}`, short_url: `https://rzp.example/${n}`, status: "created", amount: asked.amount, amount_paid: 0, asked };
     links.set(link.id, link);
     return json(link);
   }
@@ -73,7 +77,7 @@ async function call(method, path, body, authorization) {
   return { status: r.status, headers: r.headers, body: text ? JSON.parse(text) : null };
 }
 async function upload(p, size = 5000) {
-  const started = await p.call("POST", "/statements", { fileName: "october.pdf", sizeBytes: size, workspaceId: p.workspace });
+  const started = await p.call("POST", "/statements", { fileName: "october.pdf", sizeBytes: size, workspaceId: p.workspace, requestKey: randomUUID() });
   assert.equal(started.status, 200);
   stored.set(new URL(started.body.uploadUrl).pathname.split("/files/")[1], size);
   return started.body.statement.id;
@@ -109,7 +113,7 @@ test("workspaces: add, rename, delete, and bad names", async () => {
 
 test("upload: the file must really be there, and is queued once", async () => {
   const p = await person();
-  const started = (await p.call("POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: null })).body;
+  const started = (await p.call("POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID() })).body;
   assert.deepEqual([started.statement.status, started.statement.workspaceName], ["uploading", "Workspace 1"]);
   assert.match(started.uploadUrl, /^https:\/\/project\.example\/storage\/v1\/object\/upload\/sign\/files\/.+\.pdf\?token=t$/);
   const done = () => p.call("POST", `/statements/${started.statement.id}/uploaded`);
@@ -121,8 +125,10 @@ test("upload: the file must really be there, and is queued once", async () => {
   assert.equal((await done()).body.status, "queued");
   assert.equal((await done()).body.status, "queued");
   assert.equal((await pool.query("select 1 from jobs where statement_id = $1", [started.statement.id])).rowCount, 1);
-  const refused = async (b) => (await p.call("POST", "/statements", b)).body.code;
+  const refused = async (b) => (await p.call("POST", "/statements", { requestKey: randomUUID(), ...b })).body.code;
   await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', 1, $2)", [p.id, `test:${p.id}`]);
+  assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 9 }), "REPORT_IN_PROGRESS");
+  await pool.query("update statements set status = 'failed' where id = $1", [started.statement.id]);
   assert.equal(await refused({ fileName: "a.csv", sizeBytes: 9 }), "FILE_TYPE_NOT_SUPPORTED");
   assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 21 * 1024 * 1024 }), "FILE_TOO_LARGE");
   assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 1.5 }), "INVALID_INPUT");
@@ -153,9 +159,11 @@ test("a report: made with the statement, charged, shown, downloaded, removed", a
   assert.equal((await p.call("GET", `/statements/${id}/report`)).body.code, "NOT_FOUND");
   await p.call("POST", `/statements/${id}/uploaded`);
   assert.deepEqual((await p.call("GET", "/account")).body.credits, { available: 0, held: 1 });
-  const second = await p.call("POST", "/statements", { fileName: "b.pdf", sizeBytes: 9, workspaceId: null });
-  assert.deepEqual([second.status, second.body.code], [402, "INSUFFICIENT_CREDITS"]);
+  const second = await p.call("POST", "/statements", { fileName: "b.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID() });
+  assert.deepEqual([second.status, second.body.code], [409, "REPORT_IN_PROGRESS"]);
   await finish(id);
+  const third = await p.call("POST", "/statements", { fileName: "b.pdf", sizeBytes: 9, requestKey: randomUUID() });
+  assert.deepEqual([third.status, third.body.code], [402, "INSUFFICIENT_CREDITS"]);
   const report = (await p.call("GET", `/statements/${id}/report`)).body;
   assert.deepEqual([report.title, report.statement.status, report.statement.error, report.statement.workspaceName], ["Asha / Traders", "ready_check", null, "Loans"]);
   assert.match((await p.call("GET", `/statements/${id}/report/file`)).body.url, /\?token=t&download=Asha%20_%20Traders%20report\.pdf$/);
@@ -178,7 +186,7 @@ test("buying credits: Rs 50 each, added once, only when Razorpay says paid", asy
   razorpayDown = false;
   const { payment, checkoutUrl } = (await buy(2, key)).body;
   assert.deepEqual([payment.amountPaise, payment.status, (await buy(2, key)).body.checkoutUrl, links.size], [10000, "pending", checkoutUrl, 1]);
-  const link = links.get("plink_1");
+  const link = nth(1);
   assert.deepEqual([link.asked.amount, link.asked.callback_url], [10000, `https://app.example/billing?payment=${payment.id}`]);
   assert.equal((await p.call("GET", `/payments/${payment.id}`)).body.status, "pending");
   razorpayDown = true;
@@ -191,7 +199,7 @@ test("buying credits: Rs 50 each, added once, only when Razorpay says paid", asy
   const b = await person();
   assert.equal((await b.call("GET", `/payments/${payment.id}`)).body.code, "NOT_FOUND");
   const old = (await buy(1)).body.payment.id;
-  links.get("plink_2").status = "expired";
+  nth(2).status = "expired";
   assert.equal((await p.call("GET", `/payments/${old}`)).body.status, "cancelled");
 });
 
@@ -231,7 +239,7 @@ test("user B gets NOT_FOUND for everything user A owns", async () => {
   const w = a.workspace;
   for (const [method, path, body] of [
     ["GET", `/workspaces/${w}`], ["PATCH", `/workspaces/${w}`, { name: "mine" }], ["DELETE", `/workspaces/${w}`], ["GET", `/workspaces/${w}/statements`],
-    ["POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: w }], ["GET", `/statements/${s}`],
+    ["POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: w, requestKey: randomUUID() }], ["GET", `/statements/${s}`],
     ["POST", `/statements/${s}/uploaded`], ["POST", `/statements/${s}/password`, { password: "x" }], ["POST", `/statements/${s}/retry`],
     ["DELETE", `/statements/${s}`], ["GET", `/statements/${s}/report`], ["GET", `/statements/${s}/report/file`], ["GET", "/statements/not-an-id"]]) {
     const got = await b.call(method, path, body);
@@ -246,4 +254,62 @@ test("when Supabase is down the message is safe", async () => {
   const r = await p.call("GET", "/account");
   assert.deepEqual([r.status, r.body.code, r.body.retryable], [503, "SERVICE_UNAVAILABLE", true]);
   assert.ok(!JSON.stringify(r.body).includes("project.example"));
+});
+
+test("ten clicks on Pay: one payment, one link, and the credits once", async () => {
+  const p = await person();
+  const requestKey = randomUUID();
+  const got = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", "/payments", { credits: 3, requestKey })));
+  const good = got.filter((g) => g.status === 200);
+  assert.ok(good.length >= 1 && got.every((g) => g.status === 200 || g.body.code === "SERVICE_UNAVAILABLE"));
+  assert.deepEqual([new Set(good.map((g) => g.body.checkoutUrl)).size, links.size], [1, 1]);
+  const again = await p.call("POST", "/payments", { credits: 100, requestKey });
+  assert.equal(again.body.payment.credits, 3, "the same click cannot become a bigger order");
+  Object.assign(nth(1), { status: "paid", amount_paid: 15000 });
+  await Promise.all(Array.from({ length: 10 }, (_, i) => p.call("GET", i % 2 ? "/account" : `/payments/${again.body.payment.id}`)));
+  assert.equal((await p.call("GET", "/account")).body.credits.available, 4);
+});
+
+test("cheating on payments", async () => {
+  const p = await person();
+  const buy = async () => (await p.call("POST", "/payments", { credits: 2, requestKey: randomUUID(), amountPaise: 1, status: "paid" })).body.payment;
+  const a = await buy();
+  assert.deepEqual([a.amountPaise, a.status], [10000, "pending"], "a price or status sent by the browser is ignored");
+  await p.call("GET", `/payments/${a.id}?razorpay_payment_link_status=paid&razorpay_payment_id=pay_fake`);
+  assert.equal((await p.call("GET", "/account")).body.credits.available, 1, "coming back with a made-up address adds nothing");
+  Object.assign(nth(1), { status: "paid", amount_paid: 100 });
+  assert.equal((await p.call("GET", `/payments/${a.id}`)).body.status, "pending", "paid too little");
+  for (let i = 0; i < 19; i++) await buy();
+  assert.equal((await p.call("POST", "/payments", { credits: 1, requestKey: randomUUID() })).body.code, "RATE_LIMITED");
+});
+
+test("the same upload click ten times, through the API", async () => {
+  const p = await person();
+  const send = { fileName: "a.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID() };
+  const got = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", "/statements", send)));
+  assert.deepEqual([...new Set(got.map((g) => g.body.statement.id))].length, 1);
+  const { statement, uploadUrl } = got[0].body;
+  stored.set(new URL(uploadUrl).pathname.split("/files/")[1], 9);
+  assert.equal((await p.call("POST", "/statements", send)).body.uploadUrl, null, "already there");
+  const told = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", `/statements/${statement.id}/uploaded`)));
+  assert.ok(told.every((t) => t.body.status === "queued"));
+  assert.deepEqual((await p.call("GET", "/account")).body.credits, { available: 0, held: 1 });
+});
+
+test("strange input is refused, and never reaches the database as commands", async () => {
+  const p = await person();
+  const name = (n) => p.call("POST", "/workspaces", { name: n });
+  for (const bad of ["a\u0000b", "a\nb", "\ud800", null, {}, ["x"], 5, true]) assert.equal((await name(bad)).body.code, "INVALID_INPUT", JSON.stringify(bad));
+  const evil = "'); drop table workspaces; --";
+  for (const fine of [evil, "<script>alert(1)</script>", "கடன் ऋण 💰"]) assert.equal((await name(fine)).body.name, fine);
+  const start = (more) => p.call("POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID(), ...more });
+  for (const bad of [{ fileName: "a\u0000.pdf" }, { fileName: `${"a".repeat(260)}.pdf` }, { sizeBytes: -1 }, { sizeBytes: 0 }, { sizeBytes: "9" }, { sizeBytes: 1e999 },
+    { requestKey: undefined }, { requestKey: "short" }, { requestKey: "a' or 1=1 --" }]) assert.equal((await start(bad)).body.code, "INVALID_INPUT", JSON.stringify(bad));
+  for (const bad of ["x", 5, {}, "' or 1=1"]) assert.equal((await start({ workspaceId: bad })).body.code, "NOT_FOUND");
+  const { uploadUrl, statement } = (await start({ fileName: "../../../other/person.pdf" })).body;
+  assert.match(new URL(uploadUrl).pathname, new RegExp(`/files/${p.id}/statements/${statement.id}\\.pdf$`), "the file's name never decides where it is stored");
+  assert.equal((await start({ fileName: "bill.pdf.exe" })).body.code, "FILE_TYPE_NOT_SUPPORTED");
+  assert.equal((await p.call("POST", "/workspaces", JSON.stringify({ name: "x", more: "y".repeat(30_000) }))).status, 400);
+  assert.equal((await p.call("GET", "/nothing")).status, 404);
+  assert.ok((await p.call("GET", "/workspaces")).body.length >= 4);
 });

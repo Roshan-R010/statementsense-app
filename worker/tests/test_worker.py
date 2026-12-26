@@ -111,7 +111,7 @@ def test_a_crash_fails_only_this_statement(code):
 
 def test_one_that_never_ends_is_stopped():
     start = time.monotonic()
-    assert work(FakeStore(), "time.sleep(60)", longest=1) == FAILED
+    assert work(FakeStore(), "time.sleep(60)", longest=1) == {"status": "failed", "error": "STATEMENT_UNREADABLE"}
     assert time.monotonic() - start < 20
 
 

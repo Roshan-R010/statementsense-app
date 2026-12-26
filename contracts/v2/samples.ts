@@ -18,6 +18,7 @@ export const errors: Record<ErrorCode, ApiError> = {
   STATEMENT_UNREADABLE: err("STATEMENT_UNREADABLE", "This statement could not be read."),
   FORMAT_NOT_SUPPORTED: err("FORMAT_NOT_SUPPORTED", "This statement format is not supported yet."),
   INSUFFICIENT_CREDITS: err("INSUFFICIENT_CREDITS", "You need 1 credit to do this."),
+  REPORT_IN_PROGRESS: err("REPORT_IN_PROGRESS", "Another report is being made. Wait until it is ready."),
   RATE_LIMITED: err("RATE_LIMITED", "That is a lot of uploads for one day. Try again tomorrow.", true),
   SERVICE_UNAVAILABLE: err("SERVICE_UNAVAILABLE", "Something went wrong on our side. Try again soon.", true),
 };
