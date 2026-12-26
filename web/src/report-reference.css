@@ -1,10 +1,7 @@
 .report-reference-open .main { position: relative; }
-.report-reference-open .sidebar { width: 204px; }
-.report-reference-open .brand { font-size: 14px; }
-.report-reference-open .nav-item, .report-reference-open .sidebar-account { font-size: 13px; }
 .report-reference-open .topbar { position: absolute; top: 30px; right: 32px; z-index: 1; height: auto; padding: 0; }
 .report-reference-open .credit { font-size: 12px; }
-.report-reference-open .credit button { display: none; }
+.report-reference-open .credit button, .report-reference-open .credit .dot { display: none; }
 .report-reference {
   max-width: 1260px;
   margin: 30px auto 0;
@@ -101,8 +98,6 @@
   .report-reference-figures>div:nth-child(-n+2) { border-bottom: 1px solid #d2e1ed; }
 }
 @media (max-width: 750px) {
-  .report-reference-open .sidebar { width: auto; }
-  .report-reference-open .nav-item { font-size: 10px; }
   .report-reference-open .topbar { position: static; height: 60px; padding: 0 18px; }
   .report-reference { margin: 10px 0 110px; padding: 0 18px; }
   .report-reference-overview { grid-template-columns: 1fr; }
