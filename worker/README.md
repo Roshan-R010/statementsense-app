@@ -12,6 +12,7 @@ Takes one waiting report at a time, reads its 1 to 6 files with the `Analyser` c
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project |
 | `WORKER_PRIVATE_KEY_FILE` | Opens statement passwords. The API has the matching public key |
 | `ANALYSER_DIR` | Where `Analyser` is |
+| `HEAVY_LOCK` | A file that the Telegram bot locks too (the same setting in its `.env`), so that one works at a time. Without it the worker does not start |
 | `ANTHROPIC_API_KEY`, `AI_RUPEES_A_DAY` | Claude for layouts we do not know. Without a limit it is off |
 
-Not built yet (step 1F): the shared lock with the Telegram bot. Do not run this on the bot's server before that. The core's AI self-fix is not used.
+**Shared lock with the Telegram bot:** the worker waits as long as the bot works. The bot waits 2 minutes at most, then goes ahead beside us, so the worker also needs its memory limit. Do not run this on the bot's server before the bot there has the lock too. The core's AI self-fix is not used.

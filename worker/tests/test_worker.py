@@ -1,7 +1,9 @@
 import base64
 import json
+import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from conftest import ANALYSER, HERE
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
+from cloud_worker import turn
 from cloud_worker.__main__ import Worker
 from cloud_worker.store import Store
 
@@ -45,6 +48,53 @@ class FakeStore:
 
     def delete(self, paths):
         self.deleted += paths
+
+
+HOLD = """import sys, time
+from cloud_worker.turn import open_lock, take
+assert take(open_lock(sys.argv[1]))
+print("held", flush=True)
+time.sleep(60)"""
+
+
+def test_the_worker_waits_for_the_bot_and_a_crashed_bot_does_not_stop_it(tmp_path, monkeypatch):
+    path, store = str(tmp_path / "heavy.lock"), FakeStore()
+    monkeypatch.setattr(turn, "ALIVE_EVERY", 0.5)
+    monkeypatch.setattr(turn, "LOOK_EVERY", 0.2)
+    bot = subprocess.Popen([sys.executable, "-c", HOLD, path], stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": str(HERE.parents[1])})
+    assert bot.stdout.readline().strip() == "held"
+    threading.Timer(2, bot.kill).start()
+    started = time.monotonic()
+    assert work(store, "done(status='failed', error='STATEMENT_UNREADABLE')", lock=path)["status"] == "failed"
+    assert time.monotonic() - started > 1.9 and len(store.stages) >= 2, "waited, and said it was alive"
+    bot.wait()
+
+
+def test_a_report_deleted_while_waiting_is_never_read(tmp_path, monkeypatch):
+    path, store = str(tmp_path / "heavy.lock"), FakeStore(alive=False)
+    monkeypatch.setattr(turn, "ALIVE_EVERY", 0.1)
+    monkeypatch.setattr(turn, "LOOK_EVERY", 0.1)
+    fd = turn.open_lock(path)
+    assert turn.take(fd)
+    try:
+        assert work(store, "raise SystemExit(1)", lock=path) is None
+        assert not turn.take(other := turn.open_lock(path)), "the bot still has its turn"
+        os.close(other)
+    finally:
+        turn.release(fd)
+        os.close(fd)
+
+
+def test_the_bot_and_the_worker_lock_each_other_out(tmp_path):
+    bot = pytest.importorskip("analyser.frontends.turn")
+    a, b = turn.open_lock(str(tmp_path / "l")), bot.open_lock(str(tmp_path / "l"))
+    for first, one, second, two in ((turn, a, bot, b), (bot, b, turn, a)):
+        assert first.take(one) and not second.take(two)
+        first.release(one)
+        assert second.take(two)
+        second.release(two)
+    os.close(a)
+    os.close(b)
 
 
 def child(code):
