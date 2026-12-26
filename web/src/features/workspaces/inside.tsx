@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { HAS_REPORT, WORKING, type Report, type Workspace } from '../../../../contracts/v2/types'
+import { backend, preload } from '../../backend'
 import { useDownload } from '../report/download'
 import './inside.css'
 
@@ -36,10 +37,12 @@ function warning({ problem }: Report) {
   return problem.places.length ? `${problem.entries} ${problem.entries === 1 ? 'entry' : 'entries'} to check` : 'Please check'
 }
 
-type Props = { workspace: Workspace, reports: Report[], onList: () => void, onAdd: () => void, onReport: (reportId: string) => void }
-export default function Inside({ workspace, reports, onList, onAdd, onReport }: Props) {
+type Props = { workspace: Workspace, reports: Report[] | undefined,  onList: () => void, onAdd: () => void, onReport: (reportId: string) => void }
+export default function Inside({ workspace, reports: loaded, onList, onAdd, onReport }: Props) {
   const [detailed, setDetailed] = useState(() => localStorage.getItem('workspace-view') === 'detailed')
   const download = useDownload()
+  const reports = loaded ?? []
+  const ahead = (item: Report) => preload(`page ${item.id}`, () => backend.reportPage(item.id))
   const ready = reports.filter(item => HAS_REPORT.includes(item.status))
   const months = timeline(ready)
   const every = Math.ceil(months.length / 14) // with many months only some get a label
@@ -49,7 +52,7 @@ export default function Inside({ workspace, reports, onList, onAdd, onReport }: 
   function show(next: boolean) { setDetailed(next); localStorage.setItem('workspace-view', next ? 'detailed' : 'simple') }
 
   const actions = (item: Report) => <div className="inside-actions">
-    {HAS_REPORT.includes(item.status) ? <><button onClick={() => onReport(item.id)}>Open report</button><button disabled={download.busy !== null} onClick={() => download.start(item.id)}>{download.busy === item.id ? 'Preparing…' : 'Download'}</button></>
+    {HAS_REPORT.includes(item.status) ? <><button onPointerEnter={() => ahead(item)} onFocus={() => ahead(item)} onClick={() => onReport(item.id)}>Open report</button><button disabled={download.busy !== null} onClick={() => download.start(item.id)}>{download.busy === item.id ? 'Preparing…' : 'Download'}</button></>
       : WORKING.includes(item.status) ? <button className="quiet" onClick={() => onReport(item.id)}>{steps[item.status]}</button>
       : item.status === 'needs_password' ? <button onClick={() => onReport(item.id)}>Enter password</button>
       : <button onClick={() => onReport(item.id)}>View details</button>}
@@ -77,9 +80,9 @@ export default function Inside({ workspace, reports, onList, onAdd, onReport }: 
 
   return <section className="inside" aria-labelledby="inside-title">
     <div className="report-reference-breadcrumb"><button onClick={onList}>Workspaces</button><span> / <b>{workspace.name}</b></span></div>
-    <div className="inside-head"><h1 id="inside-title">{workspace.name}</h1><div className="inside-tools"><div className="inside-switch" role="group" aria-label="View"><button aria-pressed={!detailed} onClick={() => show(false)}>Simple</button><button aria-pressed={detailed} onClick={() => show(true)}>Detailed</button></div><button className="inside-add" onClick={onAdd}>Add statement</button></div></div>
+    <div className="inside-head"><h1 id="inside-title">{workspace.name}</h1><div className="inside-tools"><div className="inside-switch" role="group" aria-label="View"><button aria-pressed={!detailed} onClick={() => show(false)}>Simple</button><button aria-pressed={detailed} onClick={() => show(true)}>Detailed</button></div><button className="green-button" onClick={onAdd}>Add statement</button></div></div>
     {detailed && ready.length > 0 && <p className="inside-sum">{money(moneyIn)} came in across {accounts} {accounts === 1 ? 'account' : 'accounts'}.{toCheck > 0 && ` ${toCheck} ${toCheck === 1 ? 'report needs' : 'reports need'} checking.`}</p>}
-    {reports.length === 0 ? <div className="inside-empty"><strong>No reports yet</strong><p>Add 1 to 6 statements from the same bank to make the first report.</p></div>
+    {!loaded ? <p className="loading-note" role="status">Loading your reports…</p> : reports.length === 0 ? <div className="inside-empty"><strong>No reports yet</strong><p>Add 1 to 6 statements from the same bank to make the first report.</p></div>
       : detailed ? <div className="inside-table detailed">
         {months.length > 0 && <div className="inside-months"><span>Accounts</span><div style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>{months.map((month, index) => <span key={month}>{index % every === 0 && <>{date(month).toLocaleDateString('en-IN', { month: 'short' })}{(index === 0 || month.slice(0, 4) !== months[Math.max(0, index - every)].slice(0, 4)) && <small>{month.slice(0, 4)}</small>}</>}</span>)}</div><span>Total</span></div>}
         {reports.map(item => <article key={item.id}>{about(item)}{HAS_REPORT.includes(item.status) ? bars(item) : <div className="inside-line"/>}<div className="inside-total">{HAS_REPORT.includes(item.status) && <><strong>{money(item.moneyIn ?? 0)}</strong><span>in, {money(item.moneyOut ?? 0)} out</span></>}{actions(item)}</div></article>)}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FlagLevel, ReportPage } from '../../../../contracts/v2/types'
+import { Icon } from '../../components/Icon'
 import { useDownload } from './download'
 
 type Tab = 'overview' | 'cashflow' | 'loansAndReturns' | 'parties' | 'checks'
@@ -12,7 +13,7 @@ const day = (date: string | null) => date ? new Date(`${date}T00:00:00`).toLocal
 const monthName = (month: string, year = false) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', ...(year && { year: 'numeric' }) })
 const count = (entries: number) => `${entries} ${entries === 1 ? 'entry' : 'entries'}`
 
-export default function ReportOverviewReference({ page, onBack }: { page: ReportPage, onBack: () => void }) {
+export default function ReportOverviewReference({ page, onBack, onList }: { page: ReportPage, onBack: () => void, onList: () => void }) {
   const [tab, setTab] = useState<Tab>('overview')
   const [showEntry, setShowEntry] = useState(false)
   const download = useDownload()
@@ -28,8 +29,8 @@ export default function ReportOverviewReference({ page, onBack }: { page: Report
   const tallest = Math.max(1, ...months.flatMap(item => [item.moneyIn, item.moneyOut]))
   const none = (text: string) => <p className="reference-none">{text}</p>
   return <section className="report-reference" aria-labelledby="report-title">
-    <div className="report-reference-breadcrumb"><button onClick={onBack}>{report.workspaceName}</button><span> / Report</span></div>
-    <div className="report-reference-head"><div><h1 id="report-title">{page.title}</h1><p>{[report.bank, report.accountEnds.length ? `Account ending ${report.accountEnds.join(', ')}` : '', report.periodFrom && report.periodTo ? `${day(report.periodFrom)} – ${day(report.periodTo)}` : ''].filter(Boolean).join(' · ')}</p></div><button className="report-download" disabled={download.busy !== null} onClick={() => download.start(report.id)}><span aria-hidden="true">↧</span> {download.busy ? 'Preparing…' : 'Download report'}</button></div>
+    <div className="report-reference-breadcrumb"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
+    <div className="report-reference-head"><div><h1 id="report-title">{page.title}</h1><p>{[report.bank, report.accountEnds.length ? `Account ending ${report.accountEnds.join(', ')}` : '', report.periodFrom && report.periodTo ? `${day(report.periodFrom)} – ${day(report.periodTo)}` : ''].filter(Boolean).join(' · ')}</p></div><button className="green-button" disabled={download.busy !== null} onClick={() => download.start(report.id)}><Icon name="download" size={18}/> {download.busy ? 'Preparing…' : 'Download report'}</button></div>
     {download.message && <div className="report-download-note" role="status">{download.message}</div>}
     <div className="report-reference-tabs" role="tablist" aria-label="Report sections">{(Object.keys(labels) as Tab[]).map(value => <button key={value} role="tab" aria-selected={tab === value} className={tab === value ? 'selected' : ''} onClick={() => setTab(value)}>{labels[value]}</button>)}</div>
     {problem && <div className={`report-reference-problem kind-${problem.kind}`}><span className="problem-tag">{problem.kind === 'suspicious' ? 'Problem' : 'Check'}</span><div className="problem-copy"><strong>{problem.kind === 'suspicious' ? 'Check this statement by hand before you trust it' : 'Please check this by hand'}</strong><span>{problem.long || problem.short}</span>{showEntry && problem.places.map((place, index) => <p key={index}>{place.fileName}, page {place.page}, {day(place.date)} · {place.description} · Expected {money(place.shouldBe)} · Printed {place.printed === null ? 'nothing we could read' : money(place.printed)}</p>)}</div>{problem.places.length > 0 && <button className="problem-toggle" aria-expanded={showEntry} onClick={() => setShowEntry(!showEntry)}>{showEntry ? 'Hide' : problem.places.length === 1 ? 'Show entry' : 'Show entries'}</button>}</div>}

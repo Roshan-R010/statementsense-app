@@ -10,4 +10,4 @@ export const backend = signIn.on ? realBackend(signIn) : sampleBackend()
 /** Call it after buying credits: the number at the top of the page is loaded again. */
 export const creditsChanged = () => window.dispatchEvent(new Event('credits-changed'))
 export { Problem, problemOf } from './backend'
-export { useLoaded } from './use-loaded'
+export { forgetAll, preload, remember, useLoaded } from './use-loaded'
