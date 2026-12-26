@@ -1,0 +1,35 @@
+// What the pages can ask. real.ts asks our API; sample.ts answers with invented data. index.ts chooses.
+import { errors } from '../../../contracts/v2/samples'
+import type { Account, ApiError, Page, Payment, Report, ReportPage, StartedPayment, Workspace } from '../../../contracts/v2/types'
+
+/** Every failure a page sees. Its message is safe to show. */
+export class Problem extends Error {
+  code: ApiError['code']
+  retryable: boolean
+  constructor(error: ApiError) { super(error.message); this.code = error.code; this.retryable = error.retryable }
+}
+export const problemOf = (e: unknown) => e instanceof Problem ? e : new Problem(errors.SERVICE_UNAVAILABLE)
+
+export interface Backend {
+  account(): Promise<Account>
+  deleteAccount(): Promise<void>
+  workspaces(): Promise<Workspace[]>
+  /** Also sets "Opened today". */
+  openWorkspace(id: string): Promise<Workspace>
+  createWorkspace(name: string): Promise<Workspace>
+  renameWorkspace(id: string, name: string): Promise<Workspace>
+  deleteWorkspace(id: string): Promise<void>
+  /** All reports of a workspace, newest first. */
+  reports(workspaceId: string): Promise<Report[]>
+  report(id: string): Promise<Report>
+  reportPage(id: string): Promise<ReportPage>
+  /** A link that works for 5 minutes. */
+  pdf(id: string): Promise<string | null>
+  /** Sends the files and puts the report in the queue. Repeat with the same requestKey: nothing is made twice. */
+  startReport(files: File[], workspaceId: string | null, requestKey: string, sent: (files: number) => void): Promise<Report>
+  givePassword(id: string, fileId: string, password: string): Promise<Report>
+  retry(id: string): Promise<Report>
+  payments(cursor?: string): Promise<Page<Payment>>
+  payment(id: string): Promise<Payment>
+  startPayment(credits: number, requestKey: string): Promise<StartedPayment>
+}
