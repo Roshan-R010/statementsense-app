@@ -42,6 +42,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | One of the files cannot be read | No report, credit back, all files deleted | PASS |
 | Files of two different banks | No report, credit back, and it says why | PASS |
 | One bank we could not name next to a known one | Allowed: we cannot be sure they differ | PASS |
+| Statements that add up alone but do not join, or any other failed check | The website says "check by hand", never "ready", just as the PDF does | PASS, LIVE |
 | The same statement twice | Its entries are counted once | PASS |
 | One locked file among open ones, or two with different passwords | Asks only for those, keeps the ones that worked | PASS |
 | Giving a password for another person's file | Refused | PASS |

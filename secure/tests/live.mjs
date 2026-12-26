@@ -92,7 +92,7 @@ test("a report through the real Supabase, and nobody else can reach it", async (
   await work();
   const page = await a("GET", `/reports/${good}/page`);
   assert.deepEqual([page.report.status, page.title, page.overview.moneyIn, page.overview.moneyOut, page.report.workspaceName],
-    ["ready", "RAMESH TRADERS", 950000, 1000000, "Workspace 1"]);
+    ["ready_check", "RAMESH TRADERS", 950000, 1000000, "Workspace 1"]);
   assert.deepEqual((await a("GET", "/account")).credits, { available: 0, held: 0 });
   const pdf = Buffer.from(await (await fetch((await a("GET", `/reports/${good}/pdf`)).url)).arrayBuffer());
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
@@ -107,7 +107,7 @@ test("a report through the real Supabase, and nobody else can reach it", async (
       ["DELETE", `/reports/${good}`], ["GET", `/workspaces/${space}`], ["GET", `/workspaces/${space}/reports`],
       ["PATCH", `/workspaces/${space}`, { name: "Mine" }], ["DELETE", `/workspaces/${space}`]])
       assert.equal((await b(method, path, body))?.code, "NOT_FOUND", `${method} ${path}`);
-    assert.equal((await a("GET", `/reports/${good}`)).status, "ready");
+    assert.equal((await a("GET", `/reports/${good}`)).status, "ready_check");
   });
   await t.test("going around our API with a real sign-in gives nothing", async () => {
     for (const table of ["statements", "statement_files", "workspaces", "credit_transactions", "payments", "welcomed"]) {

@@ -127,7 +127,9 @@ test("several files: one report, one credit; one bad file or another bank fails 
     await send(people[2], "good.pdf", "other_bank.pdf"), await send(people[3], "good.pdf", "locked.xlsx")];
   await work();
   const page = await people[0]("GET", `/reports/${ids[0]}/page`);
-  assert.deepEqual([page.report.status, page.overview.moneyIn, page.report.accountEnds, page.report.files.map((f) => f.state)], ["ready", 950000, ["9012"], ["ok", "ok"]]);
+  assert.deepEqual([page.report.status, page.overview.moneyIn, page.report.accountEnds, page.report.files.map((f) => f.state)], ["ready_check", 950000, ["9012"], ["ok", "ok"]]);
+  assert.match(page.report.problem.short, /do not join up/, "as the PDF says: April does not start where February ended");
+  assert.equal(page.checks.every((c) => c.ok), false);
   assert.deepEqual(page.cashflow.map((m) => [m.month, m.moneyIn]), [["2026-02", 475000], ["2026-03", 0], ["2026-04", 475000]]);
   assert.deepEqual(await credits(people[0]), { available: 0, held: 0 });
   const bad = await people[1]("GET", `/reports/${ids[1]}`);

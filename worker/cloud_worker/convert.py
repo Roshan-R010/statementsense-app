@@ -33,11 +33,29 @@ def different_banks(loaded: list) -> bool:
     return len({ls.statement.bank for ls in loaded} - {"New bank"}) > 1
 
 
+def failed_checks(loaded: list, report) -> dict | None:
+    """Every statement adds up by itself, but a check of the whole report failed. The PDF is red then, so we say it too."""
+    names = [c for c in report.checks if not c.ok]
+    if not names:
+        return None
+    joins = [(acc, b) for acc, v in report.account_checks for b in v.breaks]
+    lines = [f"Account ending {acc.account_no[-4:] or '?'}: {day(date.fromisoformat(b.date))} " + (
+        "has no balance to compare." if b.printed is None else
+        f"prints a balance of ₹{inr(b.printed)}, but the entries before it lead to ₹{inr(b.expected)}.") for acc, b in joins[:3]]
+    if len(joins) > 3:
+        lines.append(f"And {len(joins) - 3} more.")
+    others = [c for c in names if not c.name.endswith("statements join up")]
+    lines += [f"{c.name}{f': {c.detail}' if c.detail else ''}." for c in others]
+    return {"kind": "check", "entries": 0, "checked": sum(ls.check.rows_checked for ls in loaded),
+            "short": "Some totals do not match. Check them by hand." if others else "The statements do not join up. Check them by hand.",
+            "long": " ".join(lines), "places": []}
+
+
 def problem(loaded: list, report) -> dict | None:
     """The red box. "check" is a gap our reader left or an opening balance to compare: never called suspicious."""
     off = [ls for ls in loaded if not ls.check.ok]
     if not off:
-        return None
+        return failed_checks(loaded, report)
     several = len(loaded) > 1
     n, checked = sum(len(ls.check.breaks) for ls in off), sum(ls.check.rows_checked for ls in loaded)
     places, where, other = [], [], []
@@ -79,6 +97,9 @@ def ready(outcomes: list, report) -> dict:
     only = report.accounts[0] if len(report.accounts) == 1 else None
     bank = next((st.bank for st in statements if st.bank != "New bank"), statements[0].bank)
     worst = max((o.status for o in outcomes), key=list(STATUS).index)
+    status, wrong = STATUS[worst], problem(loaded, report)
+    if wrong and status == "ready":
+        status = "ready_check"
     froms, tos = [st.period_from for st in statements if st.period_from], [st.period_to for st in statements if st.period_to]
     months = [{"month": f"{m.month:%Y-%m}", "moneyIn": paise(m.credit), "moneyOut": paise(m.debit)} for m in report.cashflow.months]
     # The first lines repeat what the red box says
@@ -110,10 +131,10 @@ def ready(outcomes: list, report) -> dict:
         "checks": [{"name": c.name, "ok": c.ok, "detail": c.detail} for c in report.checks],
     }
     return {
-        "status": STATUS[worst], "bank": bank,
+        "status": status, "bank": bank,
         "message": outcomes[0].message if len(outcomes) == 1 else f"{len(report.transactions)} entries from {len(outcomes)} statements.", "holder": report.borrower,
         "accountEnds": [a.account_no[-4:] for a in report.accounts if a.account_no],
         "periodFrom": min(froms).isoformat() if froms else None, "periodTo": max(tos).isoformat() if tos else None,
         "entryCount": len(report.transactions), "moneyIn": paise(total.credit), "moneyOut": paise(total.debit),
-        "months": months, "problem": problem(loaded, report), "report": page,
+        "months": months, "problem": wrong, "report": page,
     }
