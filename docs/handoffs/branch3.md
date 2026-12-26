@@ -16,3 +16,5 @@ WAITING: The design file `StatementSense theme options.pdf` is not in this check
 
 DONE: The design PDF was provided. Rebuilt only the Workspaces list from its page 3 reference: compact three-column cards, green action and logo, sidebar account footer, nine invented sample workspaces, relative opened dates, processing label, search and sort. The existing upload, workspace detail, report, Billing and Settings pages were not redesigned. `npm run build` passes and the browser shows all nine cards with working search. Next: wait for approval of this page before designing the next page.
 
+DONE: Fixed the blank hosted preview by normalising trailing slashes in `App.tsx`. The packaged build now opens `/workspaces/` with all nine cards. `npm run build` and the branch ownership check pass.
+

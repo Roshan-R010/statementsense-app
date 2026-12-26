@@ -10,6 +10,7 @@ import './workspace-index.css'
 
 type FeaturePage = React.ComponentType
 const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/page.tsx', { eager: true })
+const normalisePath = (value: string) => value.replace(/\/+$/, '') || '/'
 const sampleWorkspaceNames = [
   'Personal finances', 'ABC Traders', 'Visa agency',
   'Family account', 'Business account', 'Freelance income',
@@ -30,13 +31,13 @@ const sampleWorkspaces: Workspace[] = sampleWorkspaceNames.map((name, index) => 
 })
 
 export function App() {
-  const [path, setPath] = useState(window.location.pathname)
+  const [path, setPath] = useState(normalisePath(window.location.pathname))
   const [workspaceList, setWorkspaceList] = useState<Workspace[]>(sampleWorkspaces)
   const [localReports, setLocalReports] = useState<Report[]>([])
   const [dialog, setDialog] = useState(false)
-  useEffect(() => { const onPop = () => setPath(window.location.pathname); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
+  useEffect(() => { const onPop = () => setPath(normalisePath(window.location.pathname)); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
 
-  function navigate(next: string) { window.history.pushState({}, '', next); setPath(next); window.scrollTo(0, 0) }
+  function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); window.scrollTo(0, 0) }
   const allWorkspaces = workspaceList
   const sampleReports: Report[] = [
     ...Object.values(reports).map(report => ({ ...report, workspaceName: 'Personal finances' })),
