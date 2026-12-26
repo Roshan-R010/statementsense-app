@@ -213,3 +213,6 @@
   .workspace-sort-field span { display: none; }
   .workspace-index-heading h1 { font-size: 24px; }
 }
+@media (max-width: 750px) {
+  .workspace-sort { flex: none; width: 146px; }
+}
