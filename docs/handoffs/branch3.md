@@ -18,3 +18,5 @@ DONE: The design PDF was provided. Rebuilt only the Workspaces list from its pag
 
 DONE: Fixed the blank hosted preview by normalising trailing slashes in `App.tsx`. The packaged build now opens `/workspaces/` with all nine cards. `npm run build` and the branch ownership check pass.
 
+DONE: Matched the sample report overview (`rpt_suspicious`) to page 4 of the supplied design reference. Added the breadcrumb, report heading, warning, summary figures, chart, watch panel, and responsive styling in `web/`. The five report tabs and warning detail toggle work with `contracts/v2/` sample data. The other report states retain their existing layout. Browser checked the overview and interactions; the hosted preview opens this report directly. Download remains sample-only until the API is connected.
+

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { errors, reportAfterWrongPassword, reportPages, reports } from '../../../../contracts/v2/samples'
 import { HAS_REPORT, type Report, type ReportStatus } from '../../../../contracts/v2/types'
 import { Icon } from '../../components/Icon'
+import ReportOverviewReference from './reference-overview'
 
 type Tab = 'overview' | 'cashflow' | 'loansAndReturns' | 'parties' | 'checks'
 const labels: Record<Tab, string> = { overview: 'Overview', cashflow: 'Cashflow', loansAndReturns: 'Loans & returns', parties: 'Parties', checks: 'Checks' }
@@ -14,6 +15,7 @@ export default function ReportPage({ report, onBack }: { report: Report | undefi
   const [showPlaces, setShowPlaces] = useState(false)
   const [wrongPassword, setWrongPassword] = useState(false)
   if (!report) return <section className="content-screen"><h1>Report unavailable</h1><p>We could not find that report.</p><button className="outline-button" onClick={onBack}>Back to workspace</button></section>
+  if (report.id === 'rpt_suspicious') return <ReportOverviewReference report={report} onBack={onBack}/>
   const current = status === report.status ? report : reports[status]
   const visible = wrongPassword && status === 'needs_password' ? reportAfterWrongPassword : current
   const page = status === 'ready' || status === 'ready_check' || status === 'ready_suspicious' ? reportPages[status] : null

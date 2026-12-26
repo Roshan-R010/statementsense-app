@@ -7,6 +7,7 @@ import UploadPage from './features/upload/page'
 import WorkspacesPage from './features/workspaces/page'
 import ReportPage from './features/report/page'
 import './workspace-index.css'
+import './report-reference.css'
 
 type FeaturePage = React.ComponentType
 const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/page.tsx', { eager: true })
@@ -40,7 +41,7 @@ export function App() {
   function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); window.scrollTo(0, 0) }
   const allWorkspaces = workspaceList
   const sampleReports: Report[] = [
-    ...Object.values(reports).map(report => ({ ...report, workspaceName: 'Personal finances' })),
+    ...Object.values(reports).map(report => ({ ...report, workspaceName: report.status === 'ready_suspicious' ? 'Business loans' : 'Personal finances' })),
     { ...reports.ready, id: 'rpt_workspace_1', workspaceId: 'wsp_2', workspaceName: 'ABC Traders' },
   ]
   function createWorkspace(name: string) {
@@ -68,6 +69,8 @@ export function App() {
   const workspaceId = segments[0] === 'workspaces' ? segments[1] : undefined
   const workspace = allWorkspaces.find(item => item.id === workspaceId)
   const reportId = segments[0] === 'workspaces' && segments[2] === 'reports' ? segments[3] : undefined
+  const reportReferenceOpen = reportId === 'rpt_suspicious'
+  const designShell = path === '/workspaces' || reportReferenceOpen
   const selectedReport = [...localReports, ...sampleReports].find(item => item.id === reportId)
   const featureName = segments[0] || ''
   const AdditionalPage = featureModules[`./features/${featureName}/page.tsx`]?.default
@@ -76,8 +79,8 @@ export function App() {
     { path: '/workspaces', label: 'Workspaces', icon: 'grid' as const },
     { path: '/billing', label: 'Billing', icon: 'card' as const },
   ]
-  return <div className={`app-shell ${path === '/workspaces' ? 'workspace-list-open' : ''}`}>
-    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name={path === '/workspaces' ? 'chart' : 'grid'} size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button>{path === '/workspaces' && <div className="sidebar-account"><span className="sidebar-avatar">AK</span><span>Arjun</span></div>}</aside>
+  return <div className={`app-shell ${designShell ? 'workspace-list-open' : ''} ${reportReferenceOpen ? 'report-reference-open' : ''}`}>
+    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name={designShell ? 'chart' : 'grid'} size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button>{designShell && <div className="sidebar-account"><span className="sidebar-avatar">AK</span><span>Arjun</span></div>}</aside>
     <main className="main"><header className="topbar"><span className="mobile-brand">StatementSense</span><span className="credit">{account.credits.available} credits <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
       {path === '/' || path === '/new-analysis' ? <UploadPage workspaces={allWorkspaces} onGenerate={generate} onCreate={() => setDialog(true)}/>
         : path === '/sign-in' ? <SignInPage onContinue={() => navigate('/')}/>
