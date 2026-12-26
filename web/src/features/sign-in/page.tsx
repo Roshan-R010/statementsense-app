@@ -1,6 +1,33 @@
-import { account } from '../../../../contracts/v2/samples'
+import { useState } from 'react'
+import { signIn } from '../../backend'
 import { Icon } from '../../components/Icon'
+import './sign-in.css'
 
-export default function SignInPage({ onContinue }: { onContinue: () => void }) {
-  return <section className="sign-in-screen" aria-labelledby="sign-in-title"><div className="sign-in-art"><div className="sign-in-art-card"><Icon name="chart" size={32}/><strong>A clearer view of every statement.</strong><span>Keep your reports organised in one place.</span></div></div><div className="sign-in-content"><div className="eyebrow">WELCOME TO STATEMENTSENSE</div><h1 id="sign-in-title">Your finances, made clear.</h1><p>Sign in to upload statements, follow their progress and read your reports.</p><form className="sign-in-form" onSubmit={event => { event.preventDefault(); onContinue() }}><label htmlFor="sign-in-email">Email</label><input id="sign-in-email" type="email" autoComplete="email" defaultValue={account.email} required/><label htmlFor="sign-in-password">Password</label><input id="sign-in-password" type="password" autoComplete="current-password" placeholder="Any sample password" required/><button className="primary-button sign-in-button" type="submit">Preview sign in</button></form><div className="sign-in-links"><button type="button" className="text-link" disabled title="Available when sign-in is connected">Forgot password?</button><button type="button" className="text-link" disabled title="Available when sign-in is connected">Create an account</button></div><p className="demo-note">Sample mode uses {account.name}'s invented account. The password stays in this form and is not sent or saved.</p></div></section>
+export default function SignInPage({ onContinue }: { onContinue?: () => void }) {
+  // Google sends a cancelled or refused sign-in back with "error" in the address
+  const [problem, setProblem] = useState(signIn.on && /[?&#]error=/.test(window.location.search + window.location.hash) ? 'Sign-in was not finished. Try again.' : '')
+  const [busy, setBusy] = useState(false)
+  async function google() {
+    setBusy(true); setProblem('')
+    const started = await signIn.withGoogle(window.location.origin + '/').catch(() => false)
+    if (!started) { setBusy(false); setProblem('Google sign-in could not be opened. Check your internet and try again.') }
+  }
+  return <main className="sign-in" aria-labelledby="sign-in-title">
+    <div className="brand"><span className="brand-mark"><Icon name="chart" size={18}/></span><span>StatementSense</span></div>
+    <div className="sign-in-card">
+      <div className="sign-in-icon"><Icon name="enter" size={24}/></div>
+      <h1 id="sign-in-title">{signIn.on ? 'Sign in' : 'Sign in with email'}</h1>
+      <p>Welcome back. Your statements and reports are waiting.</p>
+      {signIn.on ? <>
+        <button type="button" className="green-button" disabled={busy} onClick={google}>{busy ? 'Opening Google…' : 'Continue with Google'}</button>
+        {problem && <p className="error" role="alert">{problem}</p>}
+        <p className="sign-in-new">New to StatementSense? The same button creates your account.</p>
+      </> : <form onSubmit={event => { event.preventDefault(); onContinue?.() }}>
+        <label><Icon name="mail" size={18}/><input type="email" aria-label="Email" placeholder="Email" autoComplete="off"/></label>
+        <label><Icon name="lock" size={18}/><input type="password" aria-label="Password" placeholder="Password" autoComplete="off"/></label>
+        <button className="green-button">Sign in</button>
+        <p className="sign-in-new">Sample page: nothing is sent or saved.</p>
+      </form>}
+    </div>
+  </main>
 }

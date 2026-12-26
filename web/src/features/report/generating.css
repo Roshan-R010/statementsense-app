@@ -1,0 +1,26 @@
+.generating { max-width: 1400px; margin: 27px auto 0; padding: 0 48px 48px; }
+.generating-card { max-width: 640px; margin: clamp(40px, calc(var(--screen) * .13), 130px) auto 0; padding: 26px 27px 24px; border: 1px solid #c3daeb; border-radius: 22px; background: #e4eff8; box-shadow: 0 2px 6px #658cab24; }
+.generating-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.generating-head h1 { margin: 0; font: 600 18px/1.3 Inter, sans-serif; letter-spacing: -.03em; }
+.generating-head span { color: #52697d; font-size: 14px; text-align: right; }
+.generating-dots { display: block; width: 100%; aspect-ratio: 22 / 11.6; margin: 24px 0 22px; color: #047857; }
+.generating-progress { display: flex; align-items: center; gap: 24px; }
+.generating-bar { flex: 1; height: 5px; overflow: hidden; border-radius: 5px; background: #c7dbeb; }
+.generating-bar i { display: block; height: 100%; border-radius: 5px; background: #047857; transition: width .6s ease-out; }
+.generating-progress strong { min-width: 62px; font: 600 24px/1.2 Inter, sans-serif; text-align: right; }
+.generating > p { margin: 18px 0 0; color: #4b5f74; font-size: 14px; text-align: center; }
+@media (max-width: 750px) {
+  .generating { margin-top: 10px; padding: 0 18px 110px; }
+  .generating-card { margin-top: 34px; padding: 20px 18px; }
+  .generating-head h1 { font-size: 16px; }
+  .generating-head span { font-size: 12px; }
+}
+/* The same card when there is something to say or to ask */
+.report-note { display: grid; max-width: 520px; gap: 12px; padding: 32px 34px; }
+.report-note h1 { margin: 0; font-size: 21px; }
+.report-note p { margin: 0; color: #4b5f74; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.report-note p b { color: #0f172a; font-weight: 600; }
+.report-note p.error { color: #b42318; }
+.report-note label { margin-top: 4px; font-size: 14.5px; font-weight: 500; }
+.report-note input { height: 50px; padding: 0 16px; border: 1px solid #c7ddee; border-radius: 13px; background: #f4f9fd; color: #0f172a; font-size: 15px; }
+.report-note > div { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }

@@ -1,31 +1,46 @@
-import { useState } from 'react'
-import { errors, reportAfterWrongPassword, reportPages, reports } from '../../../../contracts/v2/samples'
-import { HAS_REPORT, type Report, type ReportStatus } from '../../../../contracts/v2/types'
-import { Icon } from '../../components/Icon'
+import { useRef, useState } from 'react'
+import { HAS_REPORT, WORKING, type Report } from '../../../../contracts/v2/types'
+import { backend, problemOf, useLoaded } from '../../backend'
+import Generating from './generating'
 import ReportOverviewReference from './reference-overview'
 
-type Tab = 'overview' | 'cashflow' | 'loansAndReturns' | 'parties' | 'checks'
-const labels: Record<Tab, string> = { overview: 'Overview', cashflow: 'Cashflow', loansAndReturns: 'Loans & returns', parties: 'Parties', checks: 'Checks' }
-const statusLabels: Record<ReportStatus, string> = { uploading: 'Uploading', queued: 'Queued', reading: 'Reading transactions', learning_format: 'Learning this layout', building_report: 'Building summary', needs_password: 'Needs password', ready: 'Ready', ready_check: 'Ready, please check', ready_suspicious: 'Statement does not add up', failed: 'Failed', removed: 'Removed' }
-const money = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
+type Props = { report: Report, onChanged: () => void, onAgain: () => void, onBack: () => void, onList: () => void }
+export default function ReportPage({ report, onChanged, onAgain, onBack, onList }: Props) {
+  const ready = HAS_REPORT.includes(report.status)
+  const page = useLoaded(ready ? `page ${report.id}` : null, () => backend.reportPage(report.id))
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const working = WORKING.includes(report.status)
+  const watched = useRef(false) // the person saw it being made: the animation stays until the report opens
+  if (working) watched.current = true
+  if (ready && page.value) return <ReportOverviewReference page={page.value} onBack={onBack} onList={onList}/>
+  if (working || (ready && watched.current && !page.error)) return <Generating report={report} onBack={onBack} onList={onList}/>
 
-export default function ReportPage({ report, onBack }: { report: Report | undefined, onBack: () => void }) {
-  const [status, setStatus] = useState<ReportStatus>(report?.status || 'ready')
-  const [tab, setTab] = useState<Tab>('overview')
-  const [showPlaces, setShowPlaces] = useState(false)
-  const [wrongPassword, setWrongPassword] = useState(false)
-  if (!report) return <section className="content-screen"><h1>Report unavailable</h1><p>We could not find that report.</p><button className="outline-button" onClick={onBack}>Back to workspace</button></section>
-  if (report.id === 'rpt_suspicious') return <ReportOverviewReference report={report} onBack={onBack}/>
-  const current = status === report.status ? report : reports[status]
-  const visible = wrongPassword && status === 'needs_password' ? reportAfterWrongPassword : current
-  const page = status === 'ready' || status === 'ready_check' || status === 'ready_suspicious' ? reportPages[status] : null
-  const problem = page?.report.problem
-  return <section className="content-screen report-screen"><button className="text-link back-link" onClick={onBack}>← Workspace</button><div className="page-heading"><div><div className="eyebrow">REPORT</div><h1>{page?.title || current.bank || current.files.map(file => file.fileName).join(', ')}</h1><p>{current.workspaceName} · {current.files.length} statement{current.files.length === 1 ? '' : 's'}</p></div><span className={`status-pill status-${status}`}>{statusLabels[status]}</span></div>
-    <div className="toolbar"><label htmlFor="report-status">Sample state</label><select id="report-status" value={status} onChange={event => { setStatus(event.target.value as ReportStatus); setWrongPassword(false) }}>{Object.keys(reports).map(value => <option key={value} value={value}>{statusLabels[value as ReportStatus]}</option>)}</select></div>
-    {status === 'removed' ? <div className="state-panel"><strong>Report removed</strong><p>The PDF and all its numbers were removed after 30 days. File names, bank, dates and entry count remain.</p><p>{current.files.map(file => file.fileName).join(', ')} · {current.bank} · {current.periodFrom} to {current.periodTo} · {current.entryCount} entries</p></div>
-      : !page ? <div className="panel report-primary"><div className="report-symbol"><Icon name="chart" size={28}/></div><h2>{statusLabels[status]}</h2><p>{status === 'reading' ? 'Reading transactions. You can leave this page.' : status === 'building_report' ? 'Building summary. You can leave this page.' : status === 'learning_format' ? 'Learning this layout. It can take about five minutes.' : visible.error?.message || visible.message || 'Your report is in progress.'}</p>{status === 'needs_password' && <form className="password-form" onSubmit={event => { event.preventDefault(); setWrongPassword(true) }}><label htmlFor="file-password">Password for {visible.files.find(file => file.state === 'needs_password' || file.state === 'wrong_password')?.fileName}</label><input id="file-password" type="password" required/><button className="outline-button">Continue</button><small>Sample mode only. Do not enter a real password.</small>{wrongPassword && <span className="error">{errors.WRONG_PASSWORD.message}</span>}</form>}{status === 'failed' && <p>Your credit was returned. {visible.error?.retryable ? 'Try again will be available when the API is connected.' : 'Choose the files again to start a new report.'}</p>}</div>
-      : <><div className="report-top-actions"><span>{current.bank} · {current.periodFrom} to {current.periodTo}</span><button className="outline-button" disabled title="PDF download is available when the API is connected">Download report</button></div>{problem && <div className={`problem-box ${problem.kind === 'suspicious' ? 'serious' : ''}`}><strong>{problem.kind === 'check' ? 'Please check this entry' : 'Statement does not add up'}</strong><p>{problem.short}</p><button className="text-link" onClick={() => setShowPlaces(!showPlaces)}>{showPlaces ? 'Hide entry' : 'Show entry'}</button>{showPlaces && problem.places.map(place => <div className="problem-place" key={`${place.fileName}-${place.page}`}>{place.fileName}, page {place.page} · {place.date} · {place.description}<br/>Expected {money(place.shouldBe)} · Printed {place.printed === null ? 'Unknown' : money(place.printed)}</div>)}</div>}
-        <div className="report-tabs" role="tablist" aria-label="Report sections">{(Object.keys(labels) as Tab[]).map(value => <button role="tab" aria-selected={tab === value} className={tab === value ? 'selected' : ''} key={value} onClick={() => setTab(value)}>{labels[value]}</button>)}</div><div className="panel report-tab-panel">{tab === 'overview' && <><div className="metric-grid"><div><small>Money in</small><strong>{money(page.overview.moneyIn)}</strong></div><div><small>Money out</small><strong>{money(page.overview.moneyOut)}</strong></div><div><small>Net</small><strong>{money(page.overview.net)}</strong></div><div><small>Average balance</small><strong>{page.overview.averageBalance === null ? '—' : money(page.overview.averageBalance)}</strong></div></div><h2>Worth a look</h2>{page.overview.worthALook.map((item, index) => <p key={index} className={`flag flag-${item.level}`}>{item.text}</p>)}</>}{tab === 'cashflow' && <><h2>Cashflow by month</h2>{page.cashflow.map(month => <div className="data-row" key={month.month}><strong>{month.month}</strong><span>In {money(month.moneyIn)}</span><span>Out {money(month.moneyOut)}</span></div>)}</>}{tab === 'loansAndReturns' && <><h2>Loans</h2>{page.loansAndReturns.loans.map(loan => <div className="data-row" key={loan.lender}><strong>{loan.lender}</strong><span>{loan.type}</span><span>Paid {money(loan.paid)}</span></div>)}<h2>Returns</h2>{page.loansAndReturns.returns.map(item => <div className="data-row" key={item.chequeNo}><strong>{item.reason}</strong><span>{item.date}</span><span>{money(item.amount)}</span></div>)}</>}{tab === 'parties' && <><h2>Money received from</h2>{page.parties.paidIn.map(item => <div className="data-row" key={item.name}><strong>{item.name}</strong><span>{item.entries} entries</span><span>{money(item.amount)}</span></div>)}<h2>Money paid to</h2>{page.parties.paidOut.map(item => <div className="data-row" key={item.name}><strong>{item.name}</strong><span>{item.entries} entries</span><span>{money(item.amount)}</span></div>)}</>}{tab === 'checks' && <><h2>Checks</h2>{page.checks.map(item => <div className="data-row" key={item.name}><strong>{item.name}</strong><span>{item.ok ? 'OK' : 'Please check'}</span><span>{item.detail}</span></div>)}</>}</div></>}
-    <p className="privacy-note">{HAS_REPORT.includes(status) ? `This report is kept until ${current.removedAt ? new Date(current.removedAt).toLocaleDateString() : 'its removal date'}.` : 'Report progress is shown without a percentage.'}</p>
+  async function send(work: () => Promise<unknown>) {
+    if (busy) return
+    setBusy(true); setProblem('')
+    try { await work(); onChanged() } catch (e) { setProblem(problemOf(e).message) } finally { setBusy(false) }
+  }
+  const { status, error } = report
+  const names = report.files.map(file => file.fileName).join(', ')
+  const locked = report.files.find(file => file.state === 'wrong_password') ?? report.files.find(file => file.state === 'needs_password')
+  const stopped = report.files.length > 1 ? report.files.find(file => file.state === 'failed') : undefined
+  const newLayout = error?.code === 'FORMAT_NOT_SUPPORTED'
+  return <section className="generating"><div className="report-reference-breadcrumb"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
+    {ready ? page.error ? <div className="generating-card report-note" role="alert"><h1>We could not open this report</h1><p>{page.error.message}</p><div><button className="green-button" onClick={page.reload}>Try again</button></div></div> : <p className="loading-note" role="status">Opening your report…</p>
+      : status === 'needs_password' && locked ? <form className="generating-card report-note" key={locked.id + locked.state} onSubmit={event => { event.preventDefault(); const password = String(new FormData(event.currentTarget).get('password') || ''); if (password) void send(() => backend.givePassword(report.id, locked.id, password)) }}>
+        <h1>This statement has a password</h1><label htmlFor="file-password">Password for {locked.fileName}</label><input id="file-password" name="password" type="password" autoComplete="off" maxLength={128} required autoFocus/>
+        {(problem || locked.state === 'wrong_password') && <p className="error" role="alert">{problem || `That password did not open ${locked.fileName}. Try again.`}</p>}
+        <p>Used once to open this file, then deleted.</p><div><button className="green-button" disabled={busy}>{busy ? 'Sending…' : 'Continue'}</button></div></form>
+      : <div className="generating-card report-note">
+        {status === 'removed' ? <><h1>This report was removed</h1><p>Reports are kept for 30 days. The PDF and all its numbers are gone.</p><p>{names}<br/>{report.bank}, {report.entryCount} entries</p></>
+          : status === 'uploading' ? <><h1>The files did not all arrive</h1><p>{names}</p><p>No credit was used. Choose the files again to make the report.</p></>
+          : <><h1>{newLayout ? 'We cannot read this statement yet' : 'No report was made'}</h1><p>{names}</p>
+            <p>{newLayout ? 'We do not know the layout of this statement yet, so choosing the same file again will not help. Your credit was returned.' : error?.message || report.message}</p>
+            {stopped && <p>The file that stopped it: <b>{stopped.fileName}</b></p>}</>}
+        {problem && <p className="error" role="alert">{problem}</p>}
+        <div>{error?.retryable && status === 'failed' && <button className="green-button" disabled={busy} onClick={() => send(() => backend.retry(report.id))}>Try again</button>}
+          <button className={error?.retryable ? 'outline-button' : 'green-button'} onClick={onAgain}>{newLayout || status === 'removed' ? 'Choose another statement' : 'Choose files again'}</button></div>
+      </div>}
   </section>
 }
