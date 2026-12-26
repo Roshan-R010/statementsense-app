@@ -316,3 +316,10 @@ test("strange input is refused, and never reaches the database as commands", asy
   assert.equal((await p.call("GET", "/nothing")).status, 404);
   assert.ok((await p.call("GET", "/workspaces")).body.length >= 4);
 });
+test("too many requests a minute from one address: refused before anything is asked of Supabase", async () => {
+  const asked = [], quiet = createApp(async () => assert.fail("Supabase was asked"));
+  const LIMITER = { limit: async ({ key }) => { asked.push(key); return { success: false }; } };
+  const r = await quiet.request("/api/account", { headers: { "cf-connecting-ip": "203.0.113.7", authorization: "Bearer x" } }, { LIMITER });
+  const { code, message } = await r.json();
+  assert.deepEqual([r.status, code, message, asked], [429, "RATE_LIMITED", "Too many requests. Wait a minute and try again.", ["203.0.113.7"]]);
+});

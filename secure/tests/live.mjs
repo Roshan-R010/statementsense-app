@@ -1,11 +1,12 @@
 // The real Supabase, with invented people and statements, all removed at the end. The API and the worker run on this
 // computer. Reads DATABASE_URL (only for the project's name) and SUPABASE_SECRET_KEY from .env and prints neither.
+// With API_URL=http://127.0.0.1:8787 it uses an API that is running there, or the one on Cloudflare.
 // Run by hand: node secure/tests/live.mjs [folder to keep the report PDF in]. Do not run it while a real worker is running.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -21,7 +22,10 @@ const secret = setting("SUPABASE_SECRET_KEY");
 const project = /postgres\.([a-z0-9]{20})|db\.([a-z0-9]{20})\./.exec(setting("DATABASE_URL"));
 assert.ok(secret && project, ".env needs DATABASE_URL and SUPABASE_SECRET_KEY");
 const url = `https://${project[1] ?? project[2]}.supabase.co`;
-const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const API = process.env.API_URL;
+const pem = () => createPrivateKey(readFileSync(process.env.WORKER_PRIVATE_KEY_FILE ?? join(homedir(), ".statementsense/worker-private.pem")));
+const privateKey = API ? pem() : generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+const publicKey = createPublicKey(privateKey).export({ type: "spki", format: "der" }).toString("base64");
 const app = createApp();
 const people = [];
 let dir;
@@ -45,8 +49,9 @@ async function person() {
   const { access_token: token } = await (await supabase("POST", "/auth/v1/token?grant_type=password", { email, password })).json();
   assert.ok(token, "test person signed in");
   const me = async (method, path, body) => {
-    const r = await app.request(`/api${path}`, { method, headers: { authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) },
-      { SUPABASE_URL: url, SUPABASE_SECRET_KEY: secret, APP_URL: "x", WORKER_PUBLIC_KEY: keys.publicKey.export({ type: "spki", format: "der" }).toString("base64") });
+    const ask = { method, headers: { authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) };
+    const r = API ? await fetch(`${API}/api${path}`, ask) : await app.request(`/api${path}`, ask,
+      { SUPABASE_URL: url, SUPABASE_SECRET_KEY: secret, APP_URL: "x", WORKER_PUBLIC_KEY: publicKey });
     return r.status === 204 ? null : r.json();
   };
   return Object.assign(me, { id: made.id, token });
@@ -62,7 +67,7 @@ async function send(me, ...names) {
   return report.id;
 }
 const work = () => run(python, [here("one_job.py")], { timeout: 120_000, env: { ...process.env, ANALYSER_DIR, ANTHROPIC_API_KEY: "", SUPABASE_URL: url,
-  SUPABASE_SECRET_KEY: secret, WORKER_TEST_KEY: keys.privateKey.export({ type: "pkcs8", format: "pem" }) } });
+  SUPABASE_SECRET_KEY: secret, WORKER_TEST_KEY: privateKey.export({ type: "pkcs8", format: "pem" }) } });
 
 before(async () => {
   const waiting = await (await supabase("GET", "/rest/v1/statements?select=id&limit=1")).json();

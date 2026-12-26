@@ -32,6 +32,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Two started at exactly the same moment | Only one runs | PASS |
 | "The file has arrived" told 10 times | Read once, 1 credit | PASS |
 | Many uploads that are never finished | Only the last one stays. 60 files an hour at most | PASS |
+| 400 requests at once from one place, in Cloudflare's engine on the laptop | About 300 a minute answered, the rest refused before Supabase is asked | PASS, tried 27 Dec |
 | More than 30 readings a day, also by deleting them in between | Refused until tomorrow | PASS |
 
 ## Several files in one report
@@ -94,8 +95,8 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Risk | What to do | When |
 |---|---|---|
 | All of the above on the live address, with two real accounts | Repeat | 1F |
-| Thousands of requests a second from one place | Cloudflare rate limit | 1F |
-| The worker and the Telegram bot using up the server together | Shared lock and a memory limit | 1F |
+| A flood of requests from many places at once | Cloudflare's own protection; watch the free plan's 100,000 a day | Before launch |
+| The worker and the Telegram bot using up the server together | The shared lock is written, and tried with the test bot on Windows. Still to do: the same on the Linux server, and the memory limit | 1F |
 | One slow file can keep everyone else waiting up to 15 minutes | Measure real files, then lower the limit. 1,500 entries took under 45 seconds here | 1F |
 | Files filling Supabase's free storage | Watch it, and send ourselves a warning | 1F |
 | Known holes in the Python packages | Check, and check all packages regularly | 1F |
@@ -127,4 +128,5 @@ On the real Supabase, about 1 minute. It needs `SUPABASE_SECRET_KEY` in `.env`, 
 
 ```bash
 node secure/tests/live.mjs
+API_URL=http://127.0.0.1:8787 node secure/tests/live.mjs   # through `npm run dev` in api/, or the address on Cloudflare
 ```
