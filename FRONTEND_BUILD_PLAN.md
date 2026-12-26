@@ -292,7 +292,7 @@ A step can start when everything in "Waits for" is merged into `main`. Only bran
   - Accepted when: every state in section 3 and every error in section 5 has a sample.
 - [ ] **1C Website starter.** Waits for: 1B.
   - Deliverable: `web/` that runs, with a menu, links to every page, plain shared parts and a sample-data mode.
-  - Accepted when: a fresh clone starts using only the README, and every feature folder has a placeholder page. `web/` then passes to branch2.
+  - Accepted when: a fresh clone starts using only the README, every page link opens ("Coming soon" until its owner builds it), and a page appears by itself when its owner adds `page.tsx` to their feature folder, with no shared file to edit. `web/` then passes to branch2.
 - [ ] **1D Sign-in, database, workspaces, upload.** Waits for: 1B, Supabase project (Roshan).
   - Deliverable: working API with private files and access checks.
   - Accepted when: tests show user B gets `NOT_FOUND` for everything user A owns.
