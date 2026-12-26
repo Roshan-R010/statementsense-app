@@ -1,10 +1,10 @@
 # StatementSense Cloud
 
-Web app for analysing bank statements. It is separate from the StatementSense Telegram bot. There is no app code yet.
+Web app for analysing bank statements. It is separate from the StatementSense Telegram bot. The backend is not built yet.
 
 | Branch | Person | Work |
 |---|---|---|
-| `branch1` | Roshan | Backend, contract, website starter |
+| `branch1` | Roshan | Backend and contract |
 | `branch2` | Hari | Settings, credits, billing, all reports (later) |
 | `branch3` | Roshan's friend | Main look, sign-in, workspaces, upload, report |
 
