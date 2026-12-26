@@ -5,14 +5,14 @@ import { backend, problemOf } from '../../backend'
 import type { Problem } from '../../backend/backend'
 import { Icon } from '../../components/Icon'
 
-type Props = { workspaces: { id: string, name: string }[], first: boolean, onStarted: (report: Report) => void, onCreate: () => void, onBuy: () => void }
+type Props = { into: string, workspaces: { id: string, name: string }[], first: boolean, onStarted: (report: Report) => void, onCreate: () => void, onBuy: () => void }
 
 function sizeText(bytes: number) { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB` }
 
-export default function UploadPage({ workspaces, first, onStarted, onCreate, onBuy }: Props) {
+export default function UploadPage({ into, workspaces, first, onStarted, onCreate, onBuy }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
-  const [workspaceId, setWorkspaceId] = useState('')
+  const [workspaceId, setWorkspaceId] = useState(into)
   const [problems, setProblems] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
   const [sent, setSent] = useState<number | null>(null) // files sent so far. null: not sending

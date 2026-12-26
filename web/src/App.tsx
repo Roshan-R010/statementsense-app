@@ -30,6 +30,7 @@ export function App() {
 function Site() {
   const [path, setPath] = useState(normalisePath(window.location.pathname))
   const [dialog, setDialog] = useState(normalisePath(window.location.pathname) === '/workspaces' && new URLSearchParams(window.location.search).get('new') === '1')
+  const [addTo, setAddTo] = useState('') // the workspace whose "Add statement" was pressed
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   useEffect(() => { const onPop = () => setPath(normalisePath(window.location.pathname)); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
@@ -45,7 +46,7 @@ function Site() {
     setDialog(false)
     if (new URLSearchParams(window.location.search).get('new') === '1') window.history.replaceState({}, '', window.location.pathname)
   }
-  function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); window.scrollTo(0, 0) }
+  function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); setAddTo(''); window.scrollTo(0, 0) }
 
   const segments = path.split('/').filter(Boolean)
   const workspaceId = segments[0] === 'workspaces' ? segments[1] : undefined
@@ -78,7 +79,8 @@ function Site() {
 
   const reportOpen = status !== undefined && HAS_REPORT.includes(status)
   const reportShell = reportOpen || (status !== undefined && WORKING.includes(status))
-  const designShell = path === '/workspaces' || reportShell
+  const insideOpen = inside.value !== undefined
+  const designShell = path === '/workspaces' || insideOpen || reportShell
   const featureName = segments[0] || ''
   const AdditionalPage = featureModules[`./features/${featureName}/page.tsx`]?.default
   const credits = account.value?.credits.available
@@ -89,15 +91,15 @@ function Site() {
     { path: '/workspaces', label: 'Workspaces', icon: 'grid' as const },
     { path: '/billing', label: 'Billing', icon: 'card' as const },
   ]
-  return <div className={`app-shell ${designShell ? 'workspace-list-open' : ''} ${reportShell ? 'report-reference-open' : ''}`}>
+  return <div className={`app-shell ${designShell ? 'workspace-list-open' : ''} ${reportShell || insideOpen ? 'report-reference-open' : ''}`}>
     <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name="chart" size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button>{person && <div className="sidebar-account"><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
     <main className="main"><header className="topbar"><span className="mobile-brand">StatementSense</span><span className="credit">{credits === undefined ? '' : `${credits} ${credits === 1 ? 'credit' : 'credits'}`} <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
-      {path === '/' || path === '/new-analysis' ? <UploadPage workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onStarted={made => { if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() }} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
+      {path === '/' || path === '/new-analysis' ? <UploadPage key={addTo} into={addTo} workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onStarted={made => { if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() }} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
         : path === '/sign-in' ? <SignInPage onContinue={() => navigate('/')}/>
         : reportId ? report.value ? <ReportPage key={reportId} report={report.value} onChanged={report.reload} onAgain={() => navigate('/')} onBack={() => navigate(`/workspaces/${workspaceId}`)} onList={() => navigate('/workspaces')}/> : <Waiting problem={report.error} again={report.reload} what="report" back={() => navigate(`/workspaces/${workspaceId}`)}/>
         : path === '/workspaces' && !workspaces.value ? <Waiting problem={workspaces.error} again={workspaces.reload} what="workspaces"/>
         : workspaceId && !inside.value ? <Waiting problem={inside.error} again={inside.reload} what="workspace" back={() => navigate('/workspaces')}/>
-        : path === '/workspaces' || workspaceId ? <WorkspacesPage workspaces={workspaces.value ?? []} workspace={workspaceId ? inside.value?.workspace : null} reports={inside.value?.reports ?? []} onCreate={openDialog} onOpen={id => navigate(id ? `/workspaces/${id}` : '/workspaces')} onRename={async (id, name) => { await backend.renameWorkspace(id, name); reloadWorkspaces() }} onDelete={async id => { await backend.deleteWorkspace(id); reloadWorkspaces(); reloadAccount() }} onAdd={() => navigate('/')} onReport={(id, target) => navigate(`/workspaces/${id}/reports/${target}`)}/>
+        : path === '/workspaces' || workspaceId ? <WorkspacesPage workspaces={workspaces.value ?? []} workspace={workspaceId ? inside.value?.workspace : null} reports={inside.value?.reports ?? []} onCreate={openDialog} onOpen={id => navigate(id ? `/workspaces/${id}` : '/workspaces')} onRename={async (id, name) => { await backend.renameWorkspace(id, name); reloadWorkspaces() }} onDelete={async id => { await backend.deleteWorkspace(id); reloadWorkspaces(); reloadAccount() }} onAdd={id => { navigate('/'); setAddTo(id) }} onReport={(id, target) => navigate(`/workspaces/${id}/reports/${target}`)}/>
         : AdditionalPage ? <AdditionalPage/>
         : <section className="placeholder-screen"><div className="eyebrow">STATEMENTSENSE</div><h1>Page not found</h1><button className="outline-button" onClick={() => navigate('/')}>Back to new analysis</button></section>}
     </main>
