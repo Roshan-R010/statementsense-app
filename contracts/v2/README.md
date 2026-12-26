@@ -21,6 +21,27 @@ For the designs of 26 December 2026. What the website and backend send each othe
 - **No percentages.** The backend knows the stage, not how much is left. Show "Reading transactions", then "Building summary".
 - **Credits:** 1 is held when the file has arrived, charged when the report is ready, and returned if it fails or it is deleted before that.
 
+## Sign-in
+
+`sign-in.ts` is ready and **switched off**: every page opens without signing in. Do not switch it on until Roshan says so. Google already works in Supabase.
+
+Connecting it, in step 3D:
+
+1. In `web/`: `npm install @supabase/supabase-js`.
+2. Make it once:
+
+   ```ts
+   import { createClient } from '@supabase/supabase-js'
+   const signIn = createSignIn({ on: import.meta.env.VITE_SIGN_IN === 'on', url: import.meta.env.VITE_SUPABASE_URL,
+     key: import.meta.env.VITE_SUPABASE_KEY, createClient })
+   ```
+
+3. When the website opens: if `await signIn.needed()`, show `/sign-in`. Use `signIn.onChange` to notice signing in and out.
+4. **Continue with Google** calls `signIn.withGoogle(location.origin + '/')`. **Sign out** in Settings calls `signIn.signOut()`.
+5. Each request to our API sends `await signIn.token()` as the Bearer token.
+
+The three settings come from Roshan when it is time. Only the publishable key (`sb_publishable_…`) may be in the website.
+
 ## Requests
 
 | Request | Send | Get back |

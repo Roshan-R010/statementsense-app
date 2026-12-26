@@ -14,6 +14,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | B opens, renames, deletes, uploads to or downloads A's workspace or report | "We could not find that" | PASS, LIVE |
 | B opens A's payment | "We could not find that" | PASS |
 | B, signed in, asks the storage for A's report file directly | Refused | LIVE |
+| Website sign-in is off: does it contact Supabase? On, but with the secret key? | Off: never. With the secret key it refuses to start | PASS |
 | Using a sign-in after its account was deleted | Refused, and the report's row is gone | LIVE |
 | No sign-in, or a made-up one | Refused | PASS |
 | Reading our tables straight from the browser, signed in or not | Refused | PASS, LIVE |
@@ -101,6 +102,8 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Real Razorpay: test payment, cancelled, failed, refunded | Razorpay test mode | 1G |
 | Refunded money: the credits are not taken back by themselves | Decide the rule, then build | 1G |
 | Account deleted just after opening a payment page, then paid | Refund by hand in Razorpay | 1G |
+| People can also make an account with email and password by calling Supabase directly | Switch it off if we keep Google only. `live.mjs` signs in with a password, so change it then | Sign-in |
+| Google lets only our test users in, and shows the `supabase.co` address | Publish the Google app, and add our name | Before launch |
 | Many throwaway email accounts for free credits | Emails must be confirmed; limit sign-ups | Sign-in |
 | Guessing someone's sign-in password | Supabase limits and a strong password rule | Sign-in |
 | The website itself: buttons switched off after a click, text shown safely | Test when it is connected | 3D |
@@ -116,6 +119,7 @@ After `npm install` in `db/` and `api/`, and with `Analyser` next to this repo:
 npm --prefix db test
 npm --prefix api test
 node --test --test-timeout=110000 secure/tests/full.test.mjs   # everything together, about 90 seconds
+node --test secure/tests/sign-in.test.mjs
 cd worker && ../../Analyser/.venv/Scripts/python -m pytest tests
 ```
 
