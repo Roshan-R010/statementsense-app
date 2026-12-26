@@ -13,18 +13,27 @@ const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/
 
 export function App() {
   const [path, setPath] = useState(window.location.pathname)
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [fileWorkspaceId, setFileWorkspaceId] = useState(account.defaultWorkspaceId)
   const [created, setCreated] = useState<Workspace[]>([])
   const [dialog, setDialog] = useState(false)
   useEffect(() => { const onPop = () => setPath(window.location.pathname); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
 
   function navigate(next: string) { window.history.pushState({}, '', next); setPath(next); window.scrollTo(0, 0) }
-  function choose(selected: File, id = account.defaultWorkspaceId) { setFile(selected); setFileWorkspaceId(id); navigate(`/workspaces/${id}`) }
+  function choose(selected: File[], id: string) { setFiles(selected); setFileWorkspaceId(id); navigate(`/workspaces/${id}`) }
+  // Sample mode: nothing is sent. With the real API this becomes POST /api/reports, and the backend names the workspace.
+  function generate(selected: File[], id: string | null) {
+    if (id) { choose(selected, id); return }
+    const used = new Set(allWorkspaces.map(item => item.name.toLowerCase()))
+    let number = 1
+    while (used.has(`workspace ${number}`)) number++
+    choose(selected, createWorkspace(`Workspace ${number}`))
+  }
   function createWorkspace(name: string) {
     const now = new Date().toISOString()
     const workspace: Workspace = { id: `sample_${Date.now()}`, name: name.trim(), statementCount: 0, reportCount: 0, createdAt: now, lastActivityAt: now }
     setCreated(previous => [...previous, workspace]); setDialog(false); navigate(`/workspaces/${workspace.id}`)
+    return workspace.id
   }
   const allWorkspaces = [...workspaces, ...created]
   const workspaceId = path.split('/')[2] || account.defaultWorkspaceId
@@ -42,10 +51,10 @@ export function App() {
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name="grid" size={15}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && isWorkspace ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={15}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={15}/><span>Settings</span></button></aside>
     <main className="main"><header className="topbar"><span className="mobile-brand">StatementSense</span><span className="credit">{account.credits.available} credit <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
-      {path === '/' || path === '/new-analysis' ? <UploadPage onChoose={choose} onCreate={() => setDialog(true)}/>
+      {path === '/' || path === '/new-analysis' ? <UploadPage workspaces={allWorkspaces} onGenerate={generate} onCreate={() => setDialog(true)}/>
         : path === '/sign-in' ? <SignInPage onContinue={() => navigate('/')}/>
-        : isStatements && workspace ? <StatementsPage workspace={workspace} selectedFile={fileWorkspaceId === workspace.id ? file : null} onBack={() => navigate(`/workspaces/${workspace.id}`)} onReport={() => navigate('/reports/rpt_ready')}/>
-        : isWorkspace ? <WorkspacesPage workspaces={allWorkspaces} workspace={path === '/workspaces' ? null : workspace} file={fileWorkspaceId === workspace?.id ? file : null} onChoose={selected => choose(selected, workspace?.id)} onRemove={() => setFile(null)} onCreate={() => setDialog(true)} onOpen={id => navigate(`/workspaces/${id}`)} onStatements={id => navigate(`/workspaces/${id}/statements`)} onReport={() => navigate('/reports/rpt_ready')}/>
+        : isStatements && workspace ? <StatementsPage workspace={workspace} selectedFiles={fileWorkspaceId === workspace.id ? files : []} onBack={() => navigate(`/workspaces/${workspace.id}`)} onReport={() => navigate('/reports/rpt_ready')}/>
+        : isWorkspace ? <WorkspacesPage workspaces={allWorkspaces} workspace={path === '/workspaces' ? null : workspace} files={fileWorkspaceId === workspace?.id ? files : []} onChoose={selected => { if (workspace) choose([selected], workspace.id) }} onRemove={index => setFiles(files.filter((_, i) => i !== index))} onCreate={() => setDialog(true)} onOpen={id => navigate(`/workspaces/${id}`)} onStatements={id => navigate(`/workspaces/${id}/statements`)} onReport={() => navigate('/reports/rpt_ready')}/>
         : path.startsWith('/reports/') ? <ReportPage reportId={path.split('/')[2]} onBack={() => navigate(`/workspaces/${account.defaultWorkspaceId}/statements`)}/>
         : AdditionalPage ? <AdditionalPage/>
         : <section className="placeholder-screen"><div className="eyebrow">STATEMENTSENSE</div><h1>{featureName[0]?.toUpperCase() + featureName.slice(1)}</h1><p>Coming soon</p><button className="outline-button" onClick={() => navigate('/')}>Back to new analysis</button></section>}
