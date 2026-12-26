@@ -1,34 +1,49 @@
 import { useState } from 'react'
-import { account } from '../../../../contracts/v2/samples'
+import { backend, problemOf, signIn, useLoaded } from '../../backend'
 import './settings.css'
 
 const WORD = 'DELETE'
 
 export default function SettingsPage() {
-  const [state, setState] = useState<'normal' | 'no-name' | 'loading' | 'error'>('normal')
+  const person = useLoaded('account', () => backend.account())
+  const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
   const [typed, setTyped] = useState('')
   const [message, setMessage] = useState('')
-  const name = state === 'no-name' ? '' : account.name
-  const left = account.credits.available
+  const name = person.value?.name
+  const left = person.value?.credits.available ?? 0
   function close() { setAsking(false); setTyped('') }
+  async function leave() {
+    setBusy(true)
+    await signIn.signOut().catch(() => {})
+    window.location.assign(signIn.on ? '/' : '/sign-in') // a fresh page keeps nothing of this person
+  }
+  async function deleteAccount() {
+    if (busy || typed !== WORD) return
+    setBusy(true); setMessage('')
+    try {
+      await backend.deleteAccount()
+      if (signIn.on) return await leave()
+      close(); setMessage('Sample only: nothing was deleted.')
+    } catch (e) { setMessage(problemOf(e).message) }
+    setBusy(false)
+  }
 
   return <section className="content-screen settings-screen" aria-labelledby="settings-title">
     <div className="page-heading"><div><h1 id="settings-title">Settings</h1><p>Your account and your data.</p></div></div>
-    {state === 'loading' ? <div className="state-panel" role="status">Loading your account…</div>
-      : state === 'error' ? <div className="state-panel" role="alert"><strong>We could not load your account</strong><p>Try again soon.</p><button className="outline-button" onClick={() => setState('normal')}>Try again</button></div>
+    {!person.error && !person.value ? <p className="loading-note" role="status">Loading your account…</p>
+      : !person.value ? <div className="state-panel" role="alert"><strong>We could not load your account</strong><p>{person.error?.message}</p><button className="outline-button" onClick={person.reload}>Try again</button></div>
       : <>
-        <div className="panel"><h2>Account</h2><dl>{name && <div><dt>Name</dt><dd>{name}</dd></div>}<div><dt>Email</dt><dd>{account.email}</dd></div></dl><button className="outline-button" onClick={() => window.location.assign('/sign-in')}>Sign out</button></div>
+        <div className="panel"><h2>Account</h2><dl>{name && <div><dt>Name</dt><dd>{name}</dd></div>}<div><dt>Email</dt><dd>{person.value.email}</dd></div></dl><button className="outline-button" disabled={busy} onClick={leave}>Sign out</button></div>
         <div className="panel"><h2>Delete account</h2><p>This deletes your workspaces and reports for good. We keep payment records, without your name.</p>
           {!asking ? <button className="outline-button" onClick={() => { setAsking(true); setMessage('') }}>Delete my account</button>
-            : <form className="error-panel" onSubmit={event => { event.preventDefault(); if (typed !== WORD) return; close(); setMessage('Sample only: nothing was deleted.') }} onKeyDown={event => { if (event.key === 'Escape') close() }}>
+            : <form className="error-panel" onSubmit={event => { event.preventDefault(); void deleteAccount() }} onKeyDown={event => { if (event.key === 'Escape') close() }}>
               <strong>This cannot be undone.</strong>{left > 0 && <p>You still have {left} unused {left === 1 ? 'credit' : 'credits'}. You will lose {left === 1 ? 'it' : 'them'}.</p>}
               <label htmlFor="confirm-delete">Type {WORD} to confirm</label><input id="confirm-delete" value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" autoCapitalize="characters" autoFocus/>
-              <div className="dialog-actions"><button type="button" className="outline-button" onClick={close}>Keep my account</button><button type="submit" className="primary-button" disabled={typed !== WORD}>Delete for good</button></div>
+              <div className="dialog-actions"><button type="button" className="outline-button" onClick={close}>Keep my account</button><button type="submit" className="primary-button" disabled={busy || typed !== WORD}>{busy ? 'Deleting…' : 'Delete for good'}</button></div>
             </form>}
           {message && <p role="status">{message}</p>}
         </div>
       </>}
-    <div className="toolbar"><label htmlFor="settings-state">Sample state</label><select id="settings-state" value={state} onChange={event => { setState(event.target.value as typeof state); close(); setMessage('') }}><option value="normal">Normal</option><option value="no-name">No name given</option><option value="loading">Loading</option><option value="error">Error</option></select></div>
   </section>
 }
