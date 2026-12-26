@@ -7,7 +7,7 @@ from analyser.engine import LoadedStatement
 from analyser.model import Statement, Transaction
 from analyser.verify import verify
 
-from cloud_worker.convert import different_banks, failed, ready
+from cloud_worker.convert import different_banks, failed, plain, ready
 
 
 def loaded(*balances, own=None, **more):
@@ -128,3 +128,24 @@ def test_why_a_statement_failed():
     assert of(service.UNREADABLE) == "STATEMENT_UNREADABLE"
     assert of(service.REJECTED) == "FORMAT_NOT_SUPPORTED"
     assert of(service.REJECTED, loaded("1", "2", "3")) == "STATEMENT_UNREADABLE"
+
+
+def test_notes_are_in_plain_words():
+    for pdf, website in {
+        "1 bounce(s) for insufficient funds, 25,000 in total: 12 Nov 2026": "1 bounce for insufficient funds, ₹25,000 in total: 12 Nov 2026",
+        "1 of the borrower's own cheque(s) returned": "1 of the borrower's own cheques returned",
+        "2 of the borrower's own cheque(s) returned (charge only, reason not shown): 1 Nov 2026, 3 Nov 2026":
+            "2 of the borrower's own cheques returned (charge only, reason not shown): 1 Nov 2026, 3 Nov 2026",
+        "3 return charge(s) without the returned entry in the statement (Nov 2026)": "3 return charges without the returned entry in the statement (Nov 2026)",
+        "Balance below zero on 2 day(s); lowest -500 on 03 Apr 2026": "Balance below zero on 2 days; lowest −₹500 on 03 Apr 2026",
+        "Paying 1 lender(s); usual EMIs add up to about 25,000 a month": "Paying 1 lender; usual EMIs add up to about ₹25,000 a month",
+        "Loan money received: Shop 24 Finance 5,00,000; Bajaj 900": "Loan money received: Shop 24 Finance ₹5,00,000; Bajaj ₹900",
+        "Money out almost equals money in (9,95,000 out of 10,00,000 in) and little is kept: average balance 1,200":
+            "Money out almost equals money in (₹9,95,000 out of ₹10,00,000 in) and little is kept: average balance ₹1,200",
+        "Same party pays in and is paid out: A1 TRADERS (in 2,00,000, out 1,50,000) +2 more": "Same party pays in and is paid out: A1 TRADERS (in ₹2,00,000, out ₹1,50,000) +2 more",
+        "Cash deposits are 30% of money in (3,00,000)": "Cash deposits are 30% of money in (₹3,00,000)",
+        "Party not shown by the bank for 5,000 in and 700 out": "Party not shown by the bank for ₹5,000 in and ₹700 out",
+        "Gap: no statement covers 2026-03-01 to 2026-03-31": "Gap: no statement covers 1 Mar 2026 to 31 Mar 2026",
+        "Sample Finance: no payment in Nov 2026": "Sample Finance: no payment in Nov 2026",
+    }.items():
+        assert plain(pdf) == website
