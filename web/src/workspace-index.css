@@ -2,11 +2,9 @@
   background: linear-gradient(180deg, #d8ebf9 0%, #f7fbff 100%);
 }
 
-/* The menu and the top line keep the size they have on every page (style.css). Only colours change here. */
-.workspace-list-open .brand-mark { background: #00835f; }
-.workspace-list-open .nav-item.active { box-shadow: none; }
+/* The menu and the top line are the same on every page: style.css. */
 
-.workspace-list-open .sidebar-account {
+.sidebar-account {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -16,7 +14,7 @@
   font-size: 13px;
   font-weight: 700;
 }
-.workspace-list-open .sidebar-avatar {
+.sidebar-avatar {
   flex: none;
   display: grid;
   place-items: center;
@@ -29,7 +27,6 @@
   font-weight: 800;
 }
 
-.workspace-list-open .credit button { color: #007d5a; }
 
 .workspace-list-open .workspace-index {
   max-width: none;
@@ -234,7 +231,7 @@
   .workspace-index .workspace-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 750px) {
-  .workspace-list-open .sidebar-account { display: none; }
+  .sidebar-account { display: none; }
   .workspace-list-open .workspace-index { margin: 16px 0 100px; padding: 0 18px; }
 }
 @media (max-width: 540px) {
