@@ -10,3 +10,17 @@ DONE: step 3B first screen. The upload-first design is now in `web/` using React
 
 DONE: step 3C sample-data main flow. Added sign-in preview, workspace list and overview, statement states and selection, zero-credit preview, and a single-report screen. All report, Settings, Credits, and Billing pages remain with branch2. Tests: `npm run build` passed, `bash scripts/check-owners.sh` passed, and the statement-to-report flow opened in the browser. Next: step 3D waits for step 1F from branch1. Tell everyone to pull `main` after this PR is merged.
 
+DONE: Pulled branch3 through `6ed9b5d`, then updated branch3-owned sign-in, workspace, and report screens for `contracts/v2/`. The main upload page was left untouched. Workspaces now contain reports; the report screen covers all v2 states and five sections. Browser checked Workspace 1 to its sample report. `npm run build` and `bash scripts/check-owners.sh` pass. Download and authentication remain sample-only until the API is connected.
+
+WAITING: The design file `StatementSense theme options.pdf` is not in this checkout. Requested it from Roshan for exact visual matching.
+
+DONE: The design PDF was provided. Rebuilt only the Workspaces list from its page 3 reference: compact three-column cards, green action and logo, sidebar account footer, nine invented sample workspaces, relative opened dates, processing label, search and sort. The existing upload, workspace detail, report, Billing and Settings pages were not redesigned. `npm run build` passes and the browser shows all nine cards with working search. Next: wait for approval of this page before designing the next page.
+
+DONE: Fixed the blank hosted preview by normalising trailing slashes in `App.tsx`. The packaged build now opens `/workspaces/` with all nine cards. `npm run build` and the branch ownership check pass.
+
+DONE: Matched the sample report overview (`rpt_suspicious`) to page 4 of the supplied design reference. Added the breadcrumb, report heading, warning, summary figures, chart, watch panel, and responsive styling in `web/`. The five report tabs and warning detail toggle work with `contracts/v2/` sample data. The other report states retain their existing layout. Browser checked the overview and interactions; the hosted preview opens this report directly. Download remains sample-only until the API is connected.
+
+DONE: Matched the New workspace dialog to the supplied modal reference, over the existing Workspaces list. The dialog opens from New workspace and from the hosted preview's `?new=1` route; Cancel, close, backdrop, Escape, and Create work in sample mode. `npm run build` passes. The managed preview relay timed out, so browser QA for this dialog remains unverified; the production Site deployment is the review preview.
+
+DONE: Enlarged the Sample Traders report overview after feedback that it appeared zoomed out on multiple computers. Report text, navigation, actions, figures, and chart labels are larger, with a two-row metric layout on narrower screens. The rest of the Workspaces list and dialog retain their styling. The managed browser preview relay timed out; production build and branch ownership checks passed, and the hosted report preview was updated.
+
