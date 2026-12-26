@@ -4,7 +4,7 @@ Three people, each with an AI agent, build this app at the same time. Your branc
 
 | Branch | Person | Work | Prompt |
 |---|---|---|---|
-| `branch1` | Roshan | Backend, contract, website starter | `prompts/branch1.md` |
+| `branch1` | Roshan | Backend and contract | `prompts/branch1.md` |
 | `branch2` | Hari | Settings, credits, billing, all reports (later) | `prompts/branch2.md` |
 | `branch3` | Roshan's friend | Main look, sign-in, workspaces, upload, report | `prompts/branch3.md` |
 
@@ -28,7 +28,7 @@ Write the same line in your notes file and push it. If nothing else can be done,
 
 Say this, filled in, and write it in your notes file:
 
-> **DONE: step 1B. Next: branch1 can start 1C. Tell everyone to pull `main` after the PR is merged.**
+> **DONE: step 3C. Next: 3D can start once 1F is merged. Tell everyone to pull `main` after the PR is merged.**
 
 ## Files: never touch another person's
 

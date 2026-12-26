@@ -2,8 +2,8 @@
 # Only branch1 edits this file. Checked on every pull request by scripts/check-owners.sh.
 / branch1
 
-# The website. After step 1C is merged, branch1 changes this line to branch3.
-web/ branch1
+# The website, except branch2's pages below.
+web/ branch3
 
 web/src/features/sign-in/ branch3
 web/src/features/workspaces/ branch3
