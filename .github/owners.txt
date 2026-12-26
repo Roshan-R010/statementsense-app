@@ -2,19 +2,19 @@
 # Only branch1 edits this file. Checked on every pull request by scripts/check-owners.sh.
 / branch1
 
-# The website. After step 1C is merged, branch1 changes this line to branch2.
+# The website. After step 1C is merged, branch1 changes this line to branch3.
 web/ branch1
 
-web/src/features/sign-in/ branch2
-web/src/features/workspaces/ branch2
-web/src/features/statements/ branch2
-web/src/features/report/ branch2
+web/src/features/sign-in/ branch3
+web/src/features/workspaces/ branch3
+web/src/features/statements/ branch3
+web/src/features/report/ branch3
 design/branch2/ branch2
 docs/handoffs/branch2.md branch2
 
-web/src/features/settings/ branch3
-web/src/features/credits/ branch3
-web/src/features/billing/ branch3
-web/src/features/report-list/ branch3
+web/src/features/settings/ branch2
+web/src/features/credits/ branch2
+web/src/features/billing/ branch2
+web/src/features/report-list/ branch2
 design/branch3/ branch3
 docs/handoffs/branch3.md branch3

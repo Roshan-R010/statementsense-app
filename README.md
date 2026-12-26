@@ -5,8 +5,8 @@ Web app for analysing bank statements. It is separate from the StatementSense Te
 | Branch | Person | Work |
 |---|---|---|
 | `branch1` | Roshan | Backend, contract, website starter |
-| `branch2` | Hari | Main screens and the overall look |
-| `branch3` | Roshan's friend | Settings, credits, billing, all reports |
+| `branch2` | Hari | Settings, credits, billing, all reports (later) |
+| `branch3` | Roshan's friend | Main look, sign-in, workspaces, upload, report |
 
 ## Start here
 

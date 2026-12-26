@@ -5,8 +5,8 @@ Three people, each with an AI agent, build this app at the same time. Your branc
 | Branch | Person | Work | Prompt |
 |---|---|---|---|
 | `branch1` | Roshan | Backend, contract, website starter | `prompts/branch1.md` |
-| `branch2` | Hari | Main screens and the overall look | `prompts/branch2.md` |
-| `branch3` | Roshan's friend | Settings, credits, billing, all reports | `prompts/branch3.md` |
+| `branch2` | Hari | Settings, credits, billing, all reports (later) | `prompts/branch2.md` |
+| `branch3` | Roshan's friend | Main look, sign-in, workspaces, upload, report | `prompts/branch3.md` |
 
 ## Start of every session
 
@@ -20,7 +20,7 @@ Three people, each with an AI agent, build this app at the same time. Your branc
 
 Do not guess, and do not build the other person's part. Say this to your person, filled in:
 
-> **WAITING: step 2D needs step 1F from Roshan (branch1). Please message Roshan. Meanwhile I can do: ...**
+> **WAITING: step 3D needs step 1F from Roshan (branch1). Please message Roshan. Meanwhile I can do: ...**
 
 Write the same line in your notes file and push it. If nothing else can be done, say that too.
 

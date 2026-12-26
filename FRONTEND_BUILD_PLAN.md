@@ -5,8 +5,8 @@ Working checklist for three people. Last updated 26 December 2026.
 | Person | Agent | Branch | Area |
 |---|---|---|---|
 | Roshan | Claude | `branch1` | Backend, contract, and the website starter |
-| Hari | Codex | `branch2` | Frontend: overall look, sign-in, workspaces, statements, one report |
-| Roshan's friend | To be confirmed | `branch3` | Frontend: settings, credits, billing, all reports |
+| Hari | Codex | `branch2` | Frontend, later: settings, credits, billing, all reports |
+| Roshan's friend | To be confirmed | `branch3` | Frontend, now: overall look, sign-in, workspaces, upload, statements, one report |
 
 How to read the labels:
 
@@ -270,9 +270,9 @@ Nobody edits another person's files. `.github/owners.txt` is the exact list, and
 |---|---|
 | `contracts/`, `api/`, `db/`, `worker/` | branch1 |
 | The plan, `AGENTS.md`, `prompts/`, `scripts/`, `.github/`, everything not listed here | branch1 |
-| `web/` shared parts: menu, page links, buttons, styles, package list | branch1 until step 1C is merged, then branch2 |
-| `web/src/features/sign-in/`, `workspaces/`, `statements/`, `report/` | branch2 |
-| `web/src/features/settings/`, `credits/`, `billing/`, `report-list/` | branch3 |
+| `web/` shared parts: menu, page links, buttons, styles, package list | branch1 until step 1C is merged, then branch3 |
+| `web/src/features/sign-in/`, `workspaces/`, `statements/`, `report/` | branch3 |
+| `web/src/features/settings/`, `credits/`, `billing/`, `report-list/` | branch2 |
 | `design/branch2/`, `docs/handoffs/branch2.md` | branch2 |
 | `design/branch3/`, `docs/handoffs/branch3.md` | branch3 |
 
@@ -282,7 +282,7 @@ Need a change in someone else's file? Write a REQUEST in your own notes and tell
 
 A step can start when everything in "Waits for" is merged into `main`. Only branch1 ticks boxes here; everyone else reports DONE in their notes.
 
-**Can start today:** 1B, 2A and 3A.
+**Can start today:** 1B and 3A. Hari joins later; nobody waits for Hari until the launch check.
 
 ### branch1: Roshan
 
@@ -292,7 +292,7 @@ A step can start when everything in "Waits for" is merged into `main`. Only bran
   - Accepted when: every state in section 3 and every error in section 5 has a sample.
 - [ ] **1C Website starter.** Waits for: 1B.
   - Deliverable: `web/` that runs, with a menu, links to every page, plain shared parts and a sample-data mode.
-  - Accepted when: a fresh clone starts using only the README, every page link opens ("Coming soon" until its owner builds it), and a page appears by itself when its owner adds `page.tsx` to their feature folder, with no shared file to edit. `web/` then passes to branch2.
+  - Accepted when: a fresh clone starts using only the README, every page link opens ("Coming soon" until its owner builds it), and a page appears by itself when its owner adds `page.tsx` to their feature folder, with no shared file to edit. `web/` then passes to branch3.
 - [ ] **1D Sign-in, database, workspaces, upload.** Waits for: 1B, Supabase project (Roshan).
   - Deliverable: working API with private files and access checks.
   - Accepted when: tests show user B gets `NOT_FOUND` for everything user A owns.
@@ -306,48 +306,45 @@ A step can start when everything in "Waits for" is merged into `main`. Only bran
   - Deliverable: credit rules from section 4, payments in test mode, deletion, and automatic core-update PRs.
   - Accepted when: tests pass for two requests at once, repeated and fake payment events, failed reports and zero balance.
 
-### branch2: Hari
+### branch3: Roshan's friend (now)
 
-- [ ] **2A Design the look and main screens.** Waits for: nothing.
-  - Deliverable: designs in `design/branch2/`, phone and desktop, with every statement state.
+- [ ] **3A Design the look and main screens.** Waits for: nothing.
+  - Deliverable: designs in `design/branch3/`, phone and desktop, with every statement state.
   - Accepted when: Roshan approves them.
-- [ ] **2B Build the look into the shared parts.** Waits for: 2A approved, 1C.
+- [ ] **3B Build the look into the shared parts.** Waits for: 3A approved, 1C.
   - Deliverable: colours, type and shared parts in `web/`.
   - Accepted when: no colours are written inside a feature folder, and text contrast and keyboard use are checked.
-- [ ] **2C Build the main screens on sample data.** Waits for: 2B.
+- [ ] **3C Build the main screens on sample data.** Waits for: 3B.
   - Deliverable: sign-in, workspaces, upload, statements and one report.
   - Accepted when: the whole flow can be clicked through, and every state in section 3 can be shown.
-- [ ] **2D Connect to the real API.** Waits for: 2C, 1F.
+- [ ] **3D Connect to the real API.** Waits for: 3C, 1F.
   - Deliverable: the main flow working on the test address.
   - Accepted when: a person can sign in, upload a statement and download the report.
 
-### branch3: Roshan's friend
+### branch2: Hari (later)
 
-- [ ] **3A Simple layouts for four pages.** Waits for: nothing.
-  - Deliverable: grey layouts in `design/branch3/` for Settings, Credits, Billing and All reports.
+- [ ] **2A Design four pages.** Waits for: 3A approved.
+  - Deliverable: Settings, Credits, Billing and All reports in `design/branch2/`, using the look from 3A.
   - Accepted when: Roshan approves them.
-- [ ] **3B Settings page.** Waits for: 3A approved, 1C.
+- [ ] **2B Settings page.** Waits for: 2A approved, 3B.
   - Deliverable: profile, sign out, and delete account with a confirmation, on sample data.
-  - Accepted when: loading, empty, error and normal states work on phone and desktop. The same applies to 3C, 3D and 3E.
-- [ ] **3C Credits page.** Waits for: 3B.
+  - Accepted when: loading, empty, error and normal states work on phone and desktop. The same applies to 2C, 2D and 2E.
+- [ ] **2C Credits page.** Waits for: 2B.
   - Deliverable: balance, credits on hold and history.
   - Accepted when: every credit transaction type in section 4 has clear wording.
-- [ ] **3D Billing page.** Waits for: 3C.
+- [ ] **2D Billing page.** Waits for: 2C.
   - Deliverable: packs, payment result and past payments.
   - Accepted when: all payment statuses in section 5 can be shown.
-- [ ] **3E All reports page.** Waits for: 3D.
+- [ ] **2E All reports page.** Waits for: 2D.
   - Deliverable: reports from every workspace, with a workspace filter.
   - Accepted when: long lists and removed reports display correctly.
-- [ ] **3F Apply Hari's look.** Waits for: 3E, 2B.
-  - Deliverable: the four pages using the shared look.
-  - Accepted when: Hari agrees they match the main screens.
-- [ ] **3G Connect to the real API.** Waits for: 3F; 1F for Settings and All reports; 1G for account deletion, Credits and Billing.
+- [ ] **2F Connect to the real API.** Waits for: 2E; 1F for Settings and All reports; 1G for account deletion, Credits and Billing.
   - Deliverable: the four pages using real data.
   - Accepted when: a test payment adds credits once, and the new balance shows.
 
 ### Everyone
 
-- [ ] **Launch check.** Waits for: 1G, 2D, 3G.
+- [ ] **Launch check.** Waits for: 1G, 2F, 3D.
   - Deliverable: Cloud policies published, repo private, backups working, full test on the live address.
   - Accepted when: a new user can sign in, buy credits, upload and download, and the Telegram bot is unaffected. Roshan signs off.
 
