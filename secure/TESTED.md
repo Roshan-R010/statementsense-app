@@ -1,6 +1,6 @@
 # What we tested so nobody gets hurt
 
-Last full run: 26 December 2026, on Roshan's laptop. **Nothing is online yet**, so the last list has to be done again there.
+Last full run: 27 December 2026. The API is online at a test address and passed `live.mjs` there. The worker still runs on Roshan's laptop only.
 Add a line here for every new risk we think of, also when it is not solved yet.
 
 - **PASS**: an automatic test tries it every time.
@@ -94,8 +94,8 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 
 | Risk | What to do | When |
 |---|---|---|
-| All of the above on the live address, with two real accounts | Repeat | 1F |
-| A flood of requests from many places at once | Cloudflare's own protection; watch the free plan's 100,000 a day | Before launch |
+| The website and the worker on their final servers, with two real people | Repeat `live.mjs`, and click through by hand | 1F, 3D |
+| A flood of requests. **Online the limit is weak:** of 2,000 in 2 minutes only 292 were refused, because Cloudflare counts roughly. Uploads, readings and payments have their own exact limits in the database. The risk is using up the free plan's 100,000 requests a day, after which the site stops until the next day | Our own domain with Cloudflare's firewall rule, and a warning when it gets busy | Before launch |
 | The worker and the Telegram bot using up the server together | The shared lock is written, and tried with the test bot on Windows. Still to do: the same on the Linux server, and the memory limit | 1F |
 | One slow file can keep everyone else waiting up to 15 minutes | Measure real files, then lower the limit. 1,500 entries took under 45 seconds here | 1F |
 | Files filling Supabase's free storage | Watch it, and send ourselves a warning | 1F |
