@@ -1,16 +1,17 @@
 # StatementSense Cloud: build plan
 
-Working checklist for two people. Last updated 26 December 2026.
+Working checklist for three people. Last updated 26 December 2026.
 
 | Person | Agent | Branch | Area |
 |---|---|---|---|
-| Roshan | Claude | `roshan` | Backend: sign-in, data, credits, billing, automation connection, shared files |
-| Hari | Codex | `hari` | Frontend: screens, components, responsive behaviour, UI states |
+| Roshan | Claude | `branch1` | Backend, contract, and the website starter |
+| Hari | Codex | `branch2` | Frontend: overall look, sign-in, workspaces, statements, one report |
+| Roshan's friend | To be confirmed | `branch3` | Frontend: settings, credits, billing, all reports |
 
 How to read the labels:
 
 - **Verified**: seen in the `Analyser` code on 26 December 2026 (branch `work-branch`, commit `a3597e4`).
-- **Recommendation**: a suggestion. Not agreed until ticked in section 2.
+- **Recommendation**: a suggestion. Follow it unless Roshan changes it.
 - **Question**: needs an answer from the automation owner (Roshan).
 - **Proposed**: a design for something that does not exist yet.
 
@@ -34,7 +35,7 @@ How to read the labels:
 
 **Cloud and Telegram are separate**
 
-- Separate customers, payments, databases and servers. No account linking.
+- Separate customers, payments and databases. No account linking. They share one server for heavy work, but run as separate programs.
 - A Telegram plan gives no Cloud access. Cloud credits do not work in Telegram.
 - Only the core code is shared: reading statements and making reports. It is changed only in the `Analyser` repo.
 
@@ -46,23 +47,23 @@ How to read the labels:
 
 ## 2. Decisions needed before implementation
 
-Tick a line when both people agree. If the decision changes, edit the line in the same PR.
+A ticked line is decided by Roshan. For an unticked line, follow the recommendation until Roshan changes it.
 
-- [ ] **What one credit pays for.** Roshan agreed 26 Dec 2026, Hari to confirm: one delivered report, made from up to 6 statements of one person or business. Verified: the bot also counts delivered reports and allows 6 statements in each.
-- [ ] **When a credit is charged.** Roshan agreed 26 Dec 2026, Hari to confirm: hold 1 credit when the user starts a report, charge it when the PDF is ready, and release it if the report fails.
-- [ ] **Credits needed to upload.** Roshan agreed 26 Dec 2026, Hari to confirm: uploading is free but needs at least 1 available credit, plus a daily reading limit. Reading can cost us money before any report exists. Verified: the core can spend up to ₹35 on AI for one difficult statement.
+- [x] **What one credit pays for.** Decided 26 Dec 2026: one delivered report, made from up to 6 statements of one person or business. Verified: the bot also counts delivered reports and allows 6 statements in each.
+- [x] **When a credit is charged.** Decided 26 Dec 2026: hold 1 credit when the user starts a report, charge it when the PDF is ready, and release it if the report fails.
+- [x] **Credits needed to upload.** Decided 26 Dec 2026: uploading is free but needs at least 1 available credit, plus a daily reading limit. Reading can cost us money before any report exists. Verified: the core can spend up to ₹35 on AI for one difficult statement.
 - [ ] **Refunds.** Recommendation: failed reports release the credit automatically. Money refunds follow a written policy. If money is refunded, remove the matching unused credits.
-- [ ] **Several statements in one report.** Roshan agreed 26 Dec 2026, Hari to confirm: yes, up to 6, chosen from one workspace. Verified: the core joins statements of the same account and keeps different accounts separate.
+- [x] **Several statements in one report.** Decided 26 Dec 2026: yes, up to 6, chosen from one workspace. Verified: the core joins statements of the same account and keeps different accounts separate.
 - [ ] **File types.** Recommendation: PDF, XLSX and XLS. Not CSV. Verified: these are the types the bot accepts, and locked PDFs work with a password.
 - [ ] **File size.** Recommendation: 20 MB each. The bot's 20 MB limit comes from Telegram, not from the core, so test larger files before raising it.
 - [ ] **Uploaded file retention.** Recommendation: delete each statement file 24 hours after upload, or sooner if the user deletes it.
-- [ ] **Report retention.** Recommendation: keep reports until the user deletes them, for 12 months at most. Show the removal date.
-- [ ] **How credits are bought.** Roshan agreed 26 Dec 2026, Hari to confirm: one-time credit packs through Razorpay, with no automatic renewal. Add credits only after the server verifies the payment. Pack sizes, prices, taxes and expiry are still open.
-- [ ] **Free credits for new users.** Roshan agreed 26 Dec 2026, Hari to confirm: 1 free credit.
-- [ ] **Staff access to statements.** Roshan agreed 26 Dec 2026, Hari to confirm: no staff access by default. The user can choose "Send to support" on a failed statement. Verified: the bot does send difficult statements to its owner, so this must be a deliberate choice for Cloud.
+- [x] **Report retention.** Decided 26 Dec 2026: keep reports for 30 days, or less if the user deletes them. Show the removal date.
+- [x] **How credits are bought.** Decided 26 Dec 2026: one-time credit packs through Razorpay, with no automatic renewal. Add credits only after the server verifies the payment. Pack sizes, prices, taxes and expiry are still open.
+- [x] **Free credits for new users.** Decided 26 Dec 2026: 1 free credit.
+- [x] **Staff access to statements.** Decided 26 Dec 2026: no staff access by default. The user can choose "Send to support" on a failed statement. Verified: the bot does send difficult statements to its owner, so this must be a deliberate choice for Cloud.
 - [ ] **Policies.** Recommendation: publish Cloud's own privacy policy, terms and refund policy before real customers upload anything. The bot's policies do not cover saved reports.
-- [ ] **Technology.** Recommendation: one Next.js and TypeScript app, Postgres, private file storage, and a separate Python worker for the core.
-- [ ] **Hosting.** Recommendation: run the worker on a different server from the live bot, so neither slows the other.
+- [ ] **Technology.** Recommendation: React with Vite and TypeScript for the website, Supabase for Google sign-in, database and private files, and a Python worker for the core.
+- [x] **Hosting.** Decided 26 Dec 2026: no new server. The website and API run on Cloudflare's free plan. The worker runs on the Telegram bot's server under its own Linux user, with a memory limit and lower priority than the bot. One heavy job runs at a time across both products.
 
 ## 3. Screens and user flows
 
@@ -158,15 +159,15 @@ erDiagram
 
 ## 5. Integration contract
 
-**Nothing in this section exists yet.** The operations below are proposed. In milestone M1, Roshan turns them into `contracts/`, and both people approve it. From then on, `contracts/` is the source of truth and this section is only background.
+**Nothing in this section exists yet.** The operations below are proposed. In step 1B, Roshan turns them into `contracts/`. From then on, `contracts/` is the source of truth and this section is only background.
 
 ### How the parts connect
 
 ```text
-Browser (Hari) → Cloud API (Roshan) → job queue (Roshan) → Python worker (Roshan) → Analyser core
+Browser (branch2, branch3) → API on Cloudflare (branch1) → Supabase (branch1) ← Python worker (branch1) → Analyser core
 ```
 
-The browser never talks to the worker. The worker has no public address.
+The browser never talks to the worker. The worker collects its own jobs and has no public address.
 
 ### What the core gives today (verified)
 
@@ -241,15 +242,15 @@ All values are invented. Never use a real statement as sample data.
 }
 ```
 
-- [ ] `contracts/` must include one sample for every status and every error code, so Hari can build each state without the backend.
+- [ ] `contracts/` must include one sample for every status and every error code, so branch2 and branch3 can build each state without the backend.
 
 ### Questions for the automation owner
 
 - [ ] How will the worker keep a read statement until the report is made? The core passes it in memory, so the worker must save it safely or read the file again.
-- [ ] How many statements can be read at once on one server? The bot reads one at a time.
+- [x] How many statements can be read at once on one server? One, shared with the Telegram bot. The server has 2 processors and 1.9 GB of memory.
 - [ ] What are the real reading and report times for short, long and new-format statements?
 - [ ] Should Cloud use the AI self-fix from day one, and with what daily spending limit?
-- [ ] The self-fix runs generated code in a closed box that relies on Linux. Does it work on the chosen host?
+- [ ] The self-fix runs generated code in a closed box that relies on Linux. Does it still work under the worker's own user and memory limit?
 - [ ] Which `Analyser` branch is the release branch? `main` is 46 commits behind `work-branch`.
 - [ ] Can the core be installed as a package? It has no packaging setup today, and it needs Chromium to make PDFs.
 
@@ -263,156 +264,133 @@ All values are invented. Never use a real statement as sample data.
 
 ## 6. Who owns what
 
-Only the owner edits a file. The other person reviews it and asks for changes in a PR comment or handoff note. Folders are proposed and are created in M1.
+Nobody edits another person's files. `.github/owners.txt` is the exact list, and a check on every PR fails if a branch changes someone else's file.
 
 | Path | Owner |
 |---|---|
-| `src/app/**` pages, layouts, loading and error files, except `src/app/api/**` | Hari |
-| `src/components/**`, `src/features/**`, `src/styles/**`, `public/**` | Hari |
-| `src/lib/client/**` (calls the API, or sample data) | Hari |
-| `tests/ui/**` | Hari |
-| `src/app/api/**`, `src/server/**` (sign-in, access checks, credits, billing) | Roshan |
-| `db/**` (schema and migrations) | Roshan |
-| `worker/**` (Python service around the core) | Roshan |
-| `tests/server/**` | Roshan |
-| `contracts/**` (types, statuses, errors, sample data) | Roshan |
-| `package.json`, lockfile, all config files, `.env.example`, `.github/**` | Roshan |
-| `FRONTEND_BUILD_PLAN.md`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `.gitignore` | Roshan |
-| `docs/handoffs/roshan.md` | Roshan |
-| `docs/handoffs/hari.md` | Hari |
+| `contracts/`, `api/`, `db/`, `worker/` | branch1 |
+| The plan, `AGENTS.md`, `prompts/`, `scripts/`, `.github/`, everything not listed here | branch1 |
+| `web/` shared parts: menu, page links, buttons, styles, package list | branch1 until step 1C is merged, then branch2 |
+| `web/src/features/sign-in/`, `workspaces/`, `statements/`, `report/` | branch2 |
+| `web/src/features/settings/`, `credits/`, `billing/`, `report-list/` | branch3 |
+| `design/branch2/`, `docs/handoffs/branch2.md` | branch2 |
+| `design/branch3/`, `docs/handoffs/branch3.md` | branch3 |
 
-- Hari needs a new package? Ask Roshan, who adds it in its own small PR.
-- Hari finished a task? Put it in the PR description. Roshan ticks the checklist in this file.
-- Neither agent reformats, renames or "tidies" files it does not own.
+Need a change in someone else's file? Write a REQUEST in your own notes and tell that person.
 
-## 7. Milestones
+## 7. Steps, and who waits for whom
 
-Work in this order. Tasks in the same milestone can run at the same time unless a dependency says otherwise.
+A step can start when everything in "Waits for" is merged into `main`. Only branch1 ticks boxes here; everyone else reports DONE in their notes.
 
-### M1. Agree and set up
+**Can start today:** 1B, 2A and 3A.
 
-- [ ] **1.1 Settle the first decisions.** Owner: both. Depends on: nothing.
-  - Deliverable: credit, statement count, file type, retention and technology lines ticked in section 2.
-  - Accepted when: no M2 task depends on an open decision.
-- [ ] **1.2 App skeleton.** Owner: Roshan. Depends on: 1.1.
-  - Deliverable: empty Next.js app, the folders in section 6, tests, and automatic checks on each PR.
-  - Accepted when: a fresh clone installs, starts, and passes checks using only the README.
-- [ ] **1.3 Contract, version 1.** Owner: Roshan. Reviewer: Hari. Depends on: 1.1.
-  - Deliverable: `contracts/` with types, statuses, errors and sample data for the M2 flow.
-  - Accepted when: Hari approves the PR and every M2 state has a sample.
+### branch1: Roshan
 
-### M2. One complete upload-to-report flow
+- [x] **1A Rules, prompts and file check.** Waits for: nothing.
+- [ ] **1B Contract.** Waits for: nothing.
+  - Deliverable: `contracts/` with types, statuses, errors and invented sample data.
+  - Accepted when: every state in section 3 and every error in section 5 has a sample.
+- [ ] **1C Website starter.** Waits for: 1B.
+  - Deliverable: `web/` that runs, with a menu, links to every page, plain shared parts and a sample-data mode.
+  - Accepted when: a fresh clone starts using only the README, and every feature folder has a placeholder page. `web/` then passes to branch2.
+- [ ] **1D Sign-in, database, workspaces, upload.** Waits for: 1B, Supabase project (Roshan).
+  - Deliverable: working API with private files and access checks.
+  - Accepted when: tests show user B gets `NOT_FOUND` for everything user A owns.
+- [ ] **1E Worker.** Waits for: 1D.
+  - Deliverable: reads statements and makes reports from a fixed `Analyser` commit, and removes old files on time.
+  - Accepted when: an invented statement gives a valid PDF, all core results map to the agreed statuses, and an interrupted job retries or fails clearly.
+- [ ] **1F Bot lock and test address.** Waits for: 1E.
+  - Deliverable: the API on a test address, and one heavy job at a time across the bot and Cloud.
+  - Accepted when: the bot works normally while Cloud reads a long statement.
+- [ ] **1G Credits, Razorpay, account deletion, core updates.** Waits for: 1F, credit prices (Roshan).
+  - Deliverable: credit rules from section 4, payments in test mode, deletion, and automatic core-update PRs.
+  - Accepted when: tests pass for two requests at once, repeated and fake payment events, failed reports and zero balance.
 
-One user, one workspace, one statement, one report. No payments.
+### branch2: Hari
 
-- [ ] **2.1 Flow screens on sample data.** Owner: Hari. Depends on: 1.2, 1.3.
-  - Deliverable: sign-in, workspace list, new workspace, upload, status and report screens, unthemed.
-  - Accepted when: the whole flow can be clicked through on phone and desktop, and every statement state in section 3 can be shown.
-- [ ] **2.2 Google sign-in, workspaces and database.** Owner: Roshan. Depends on: 1.2, 1.3.
-  - Deliverable: sign-in, sessions, user and workspace storage, access checks.
-  - Accepted when: tests show that user B gets `NOT_FOUND` for everything user A owns.
-- [ ] **2.3 Worker around the core.** Owner: Roshan. Depends on: 1.3 and the section 5 questions.
-  - Deliverable: a worker that reads a statement and makes a report from a fixed `Analyser` commit.
-  - Accepted when: an invented statement gives a valid PDF, and locked, unreadable and suspicious cases give the agreed status.
-- [ ] **2.4 Upload, jobs and download.** Owner: Roshan. Depends on: 2.2, 2.3.
-  - Deliverable: private upload, job queue, status and short-lived download links.
-  - Accepted when: a job survives a server restart, and an interrupted job retries or fails clearly.
-- [ ] **2.5 Join the two halves.** Owner: Hari. Support: Roshan. Depends on: 2.1, 2.4.
-  - Deliverable: the screens use the real API. Sample data stays available for tests.
-  - Accepted when: both people complete sign-in to PDF download on a test site.
+- [ ] **2A Design the look and main screens.** Waits for: nothing.
+  - Deliverable: designs in `design/branch2/`, phone and desktop, with every statement state.
+  - Accepted when: Roshan approves them.
+- [ ] **2B Build the look into the shared parts.** Waits for: 2A approved, 1C.
+  - Deliverable: colours, type and shared parts in `web/`.
+  - Accepted when: no colours are written inside a feature folder, and text contrast and keyboard use are checked.
+- [ ] **2C Build the main screens on sample data.** Waits for: 2B.
+  - Deliverable: sign-in, workspaces, upload, statements and one report.
+  - Accepted when: the whole flow can be clicked through, and every state in section 3 can be shown.
+- [ ] **2D Connect to the real API.** Waits for: 2C, 1F.
+  - Deliverable: the main flow working on the test address.
+  - Accepted when: a person can sign in, upload a statement and download the report.
 
-### M3. Full workspaces and reports
+### branch3: Roshan's friend
 
-- [ ] **3.1 Workspace and report screens.** Owner: Hari. Depends on: 2.5.
-  - Deliverable: overview, statement list with selection, workspace reports and all reports.
-  - Accepted when: empty, loading, failure and long-list states work on phone and desktop.
-- [ ] **3.2 Several statements, rename, delete and retention.** Owner: Roshan. Depends on: 2.4.
-  - Deliverable: reports from up to 6 statements, deletion, and timed file removal.
-  - Accepted when: tests show expired and deleted files can no longer be downloaded.
+- [ ] **3A Simple layouts for four pages.** Waits for: nothing.
+  - Deliverable: grey layouts in `design/branch3/` for Settings, Credits, Billing and All reports.
+  - Accepted when: Roshan approves them.
+- [ ] **3B Settings page.** Waits for: 3A approved, 1C.
+  - Deliverable: profile, sign out, and delete account with a confirmation, on sample data.
+  - Accepted when: loading, empty, error and normal states work on phone and desktop. The same applies to 3C, 3D and 3E.
+- [ ] **3C Credits page.** Waits for: 3B.
+  - Deliverable: balance, credits on hold and history.
+  - Accepted when: every credit transaction type in section 4 has clear wording.
+- [ ] **3D Billing page.** Waits for: 3C.
+  - Deliverable: packs, payment result and past payments.
+  - Accepted when: all payment statuses in section 5 can be shown.
+- [ ] **3E All reports page.** Waits for: 3D.
+  - Deliverable: reports from every workspace, with a workspace filter.
+  - Accepted when: long lists and removed reports display correctly.
+- [ ] **3F Apply Hari's look.** Waits for: 3E, 2B.
+  - Deliverable: the four pages using the shared look.
+  - Accepted when: Hari agrees they match the main screens.
+- [ ] **3G Connect to the real API.** Waits for: 3F; 1F for Settings and All reports; 1G for account deletion, Credits and Billing.
+  - Deliverable: the four pages using real data.
+  - Accepted when: a test payment adds credits once, and the new balance shows.
 
-### M4. Credits
+### Everyone
 
-- [ ] **4.1 Credit records and rules.** Owner: Roshan. Depends on: 2.4.
-  - Deliverable: hold, charge, release, balance and history.
-  - Accepted when: tests pass for two requests at once, a repeated request, a failed report and a zero balance.
-- [ ] **4.2 Credit screens.** Owner: Hari. Depends on: the credit part of the contract. Can start on sample data.
-  - Deliverable: balance, history, "Uses 1 credit" confirmation and not-enough-credits state.
-  - Accepted when: running out of credits never loses the user's files or selection.
-
-### M5. Billing
-
-- [ ] **5.1 Razorpay for Cloud.** Owner: Roshan. Depends on: 4.1, prices agreed.
-  - Deliverable: credit packs, payment start, verified payment events and refunds, in test mode first.
-  - Accepted when: repeated, late, failed and fake payment events never add wrong credits.
-- [ ] **5.2 Billing screens.** Owner: Hari. Depends on: the billing part of the contract.
-  - Deliverable: packs, payment result, past payments and receipts.
-  - Accepted when: all payment states work, including closing the browser halfway through.
-
-### M6. Settings, theme and launch
-
-- [ ] **6.1 Settings screens.** Owner: Hari. Depends on: 3.1.
-  - Deliverable: profile, sign out, and delete data or account with confirmation.
-  - Accepted when: the screen says exactly what is deleted and what must be kept.
-- [ ] **6.2 Account deletion and core updates.** Owner: Roshan. Depends on: 3.2.
-  - Deliverable: working deletion, and the automatic core-update PR from section 5.
-  - Accepted when: deletion is tested end to end, and one real `Analyser` change arrives by PR.
-- [ ] **6.3 Theme.** Owner: Hari. Depends on: a theme decision by both.
-  - Deliverable: the chosen theme applied through shared style values.
-  - Accepted when: no screen has its own hard-coded colours, and text contrast and keyboard use are checked.
-- [ ] **6.4 Launch check.** Owner: both; Roshan signs off. Depends on: everything above.
-  - Deliverable: Cloud policies published, access and payment tests repeated, backups and error alerts working.
-  - Accepted when: a new user can sign in, buy, upload and download on the live site, and the Telegram bot is unaffected.
+- [ ] **Launch check.** Waits for: 1G, 2D, 3G.
+  - Deliverable: Cloud policies published, repo private, backups working, full test on the live address.
+  - Accepted when: a new user can sign in, buy credits, upload and download, and the Telegram bot is unaffected. Roshan signs off.
 
 ## 8. Git workflow
 
-**Branches**
+- `main`: always working. After this setup, changes arrive only by PR.
+- `branch1`, `branch2`, `branch3`: one person each. Never push to someone else's.
+- `contracts/` is the one source of truth for the API.
 
-- `main`: always working. Changes arrive only by PR.
-- `roshan`: Roshan and Claude only.
-- `hari`: Hari and Codex only.
-
-**First time (Hari)**
+**First time** (use your own branch number)
 
 ```bash
 git clone https://github.com/Roshan-R010/statementsense-app.git
 cd statementsense-app
-git switch hari
+git switch branch3
 ```
 
-**Every work session**
+**Every session**
 
 ```bash
-git switch hari            # Roshan uses: git switch roshan
-git pull                   # your own branch
+git pull                          # your own branch
 git fetch origin
-git merge origin/main      # bring in the other person's merged work
-# work, test, commit
+git merge origin/main             # everyone's finished work
+# work and test
+bash scripts/check-owners.sh      # only your own files?
+git add -A && git commit -m "Step 3A: what changed"
 git push
 ```
 
 **Rules**
 
-1. Edit only files you own (section 6).
-2. Open a small PR into `main` at least once each working day. One PR covers one task or part of a task.
-3. The other person reviews it. The owner of the files makes any changes.
-4. Use **Create a merge commit**. Do not squash or rebase: both branches stay in use, and squashing causes repeat conflicts.
-5. Do not delete `roshan` or `hari` after merging.
-6. After any merge, both people merge `main` into their branch before continuing.
-7. Contract changes go first, in their own PR, approved by both. Build on them only after they are merged.
-8. If a conflict still happens, the file's owner decides the result. Never force-push.
-9. Never commit statements, reports, passwords, `.env` files or keys.
-
-These rules make conflicts very unlikely. They cannot rule them out completely.
+1. Open a small PR into `main` for each finished step, or at least once each working day.
+2. Another person reviews it. Roshan may merge if nobody else is available.
+3. Use **Create a merge commit**. Never squash, rebase or force-push, and keep the branch afterwards.
+4. Contract changes go first, in their own PR from branch1.
+5. If a conflict still happens, stop. The file's owner decides.
 
 **Handoff: paste into each PR**
 
 ```markdown
-Task: 2.1
+DONE: step 3A
 Changes: what now works, in one to three lines
-Contract: unchanged / changed in PR #
 Tests: what I ran and the result; what I did not test
-Needs from the other person: requests, packages, or none
-Open questions: or none
+Next: who can start what
+Requests or open questions: or none
 ```
-
-If work stops without a PR, put the same note in your own file in `docs/handoffs/`.
