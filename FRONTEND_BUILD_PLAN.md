@@ -23,14 +23,13 @@ How to read the labels:
 - Credits belong to the account and are shared across all its workspaces.
 - A user can create many personal workspaces, such as "Personal finances" or "Business expenses".
 - Statements and their reports belong to one workspace.
-- Main flow: sign in → drop a statement on the main page → the report is made by itself → it is in "Workspace 1", or in the workspace chosen from the dropdown.
+- Main flow: sign in → drop 1 to 6 statements of one bank on the main page → the report is made by itself → it is in "Workspace 1", or in the workspace chosen from the dropdown.
 - Account pages: billing (balance, buy credits, past payments) and settings.
 
 **Out of scope**
 
 - Shared workspaces, team members, invitations and roles.
 - Chat: no chat screens, chat APIs or "ask about statements" features. On hold.
-- One report from several statements. Each statement gets its own report.
 - The Telegram bot. It is a separate product.
 
 **Cloud and Telegram are separate**
@@ -51,7 +50,8 @@ A ticked line is decided by Roshan. For an unticked line, follow it until Roshan
 
 - [x] **Designs.** 26 Dec 2026: "StatementSense theme options.pdf", 8 pages. Roshan sends it to branch2 and branch3. It replaces the earlier screen list.
 - [x] **Workspaces.** 26 Dec 2026: a report can be made from the main page. By default it goes into a new "Workspace 1", "Workspace 2" and so on, which can be renamed. Or the person picks an existing workspace from a dropdown.
-- [x] **What one credit pays for.** 26 Dec 2026, from the billing design: 1 credit reads 1 statement and makes its report. ₹50 each, any number at a time. This replaces "one report from up to 6 statements".
+- [x] **What one credit pays for.** 26 Dec 2026: 1 report, made from 1 to 6 statements uploaded together. The billing design says "One credit reads one statement": change that text to "One credit makes one report, from up to 6 statements". ₹50 a credit, from the design.
+- [x] **Same bank, all or nothing.** 26 Dec 2026: the files of one report must be of one bank. If one file fails, no report is made and the credit comes back.
 - [x] **When a credit is charged.** Held when the file has arrived, charged when the report is ready, returned if it fails.
 - [x] **Free credits for new users.** 1, once for each email address.
 - [x] **Report retention.** 30 days, then the PDF and its numbers are deleted.
@@ -72,17 +72,19 @@ A ticked line is decided by Roshan. For an unticked line, follow it until Roshan
 | Screen | Path | Design page | Must show |
 |---|---|---|---|
 | Sign in | `/sign-in` | 1 | Email and password, forgot password, create an account |
-| Main page | `/` | 2 | Drop a file or choose one, workspace dropdown, create a workspace |
+| Main page | `/` | 2 | Drop or choose 1 to 6 files, workspace dropdown, Generate report, create a workspace |
 | Workspaces | `/workspaces` | 3 | Name, "Opened today", "Processing statement", search, sort, rename and delete in the ⋯ menu |
 | New workspace | on the list | 5 | Name, Cancel, Create workspace |
 | Workspace | `/workspaces/:id` | 7, 8 | Simple and Detailed view, Add statement, Open report, Download |
-| Report | `/workspaces/:id/reports/:statementId` | 4 | Red box, five tabs, Download report |
+| Report | `/workspaces/:id/reports/:reportId` | 4 | Red box, five tabs, Download report |
 | Billing | `/billing` | 6 | Credits left, − 1 +, Pay, past payments |
 | Settings | `/settings` | not designed yet | Name, email, sign out, delete account |
 
 **Not in the designs, but needed:**
 
-- [ ] A locked file: a password field on its row, and the wrong-password message.
+- [ ] The chosen files before generating: a list of up to 6, each with a remove button, and "All from the same bank".
+- [ ] A locked file: a password field with its name, and the wrong-password message.
+- [ ] Files of different banks: say so, and let the person choose again.
 - [ ] A failed file: the reason, that the credit was returned, and **Try again** only when `error.retryable`.
 - [ ] Not enough credits: keep the chosen file and offer **Buy credits**.
 - [ ] Another report is still being made: keep the chosen file and say so.
@@ -164,7 +166,7 @@ A step can start when everything in "Waits for" is merged into `main`. Only bran
   - Deliverable: `web/` with React, Vite and TypeScript, the menu, colours, type, shared parts, and a sample-data mode using `contracts/samples.ts`. Pages load by themselves from `web/src/features/*/page.tsx`, so Hari never edits a shared file.
   - Accepted when: a fresh clone starts using `web/README.md`, unbuilt pages show "Coming soon", no colours are written inside a feature folder, and text contrast and keyboard use are checked.
 - [ ] **3C Build the designed screens on sample data.** Waits for: 3B.
-  - Deliverable: every screen in section 3 except Billing and Settings, using `contracts/v2/`. The pages already built on version 1 move to version 2: the "select statements" step and the Reports menu item go away.
+  - Deliverable: every screen in section 3 except Billing and Settings, using `contracts/v2/`. The pages already built on version 1 move to version 2: a workspace shows reports, not single statements, and the Reports menu item goes away.
   - Accepted when: the whole flow can be clicked through, every status in `contracts/v2/samples.ts` can be shown, and nothing uses the old `contracts/types.ts`.
 - [ ] **3D Connect to the real API.** Waits for: 3C, 1F.
   - Deliverable: the main flow working on the test address.

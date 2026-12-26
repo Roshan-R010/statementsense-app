@@ -18,16 +18,20 @@ async function person(credits = 1) {
   return id;
 }
 const balance = (p) => one("select * from credit_balance($1)", [p]);
-const start = async (p, w = null, name = "october.pdf", size = 1000, key = randomUUID()) => (await fn("api_start_statement", p, w, name, size, key)).statement;
-const uploaded = (p, id) => fn("api_statement_uploaded", p, id, 1000);
+const start = async (p, w = null, name = "october.pdf", size = 1000, key = randomUUID()) => (await fn("api_start_report", p, w, JSON.stringify([{ fileName: name, sizeBytes: size }]), key)).report;
+const startMany = async (p, names, key = randomUUID()) => (await fn("api_start_report", p, null, JSON.stringify(names.map((fileName) => ({ fileName, sizeBytes: 9 }))), key));
+const fileOf = async (p, id) => (await fn("api_report_uploads", p, id)).files[0].path;
+const uploaded = (p, id) => fn("api_report_uploaded", p, id);
 async function queued(p, w) { const s = await start(p, w); await uploaded(p, s.id); return s; }
 const get = (p, id) => fn("api_statement", p, id);
 const report = { title: "Asha", overview: {}, cashflow: [], loansAndReturns: { loans: [], returns: [] }, parties: { paidIn: [], paidOut: [] }, checks: [] };
-const good = (id) => ({ status: "ready", message: "Every balance adds up.", bank: "HDFC", holder: "Asha", accountEnd: "4821", periodFrom: "2026-10-01",
+const good = (id) => ({ status: "ready", message: "Every balance adds up.", bank: "HDFC", holder: "Asha", accountEnds: ["4821"], periodFrom: "2026-10-01",
   periodTo: "2026-10-31", entryCount: 3, moneyIn: 500, moneyOut: 200, months: [{ month: "2026-10", moneyIn: 500, moneyOut: 200 }], problem: null, report, reportPath: `r/${id}.pdf`, aiPaise: 0 });
 async function work(result) {
   const job = await fn("take_job");
-  const done = await fn("finish_job", job.job, job.attempt, typeof result === "function" ? result(job.statement) : result);
+  const r = typeof result === "function" ? result(job.report) : result;
+  const state = { needs_password: r.error === "WRONG_PASSWORD" ? "wrong_password" : "needs_password", failed: "failed" }[r.status] ?? "ok";
+  const done = await fn("finish_job", job.job, job.attempt, { files: job.files.map((f) => ({ id: f.id, state })), ...r });
   return { job, done };
 }
 const later = (id, more) => pool.query(`update statements set ${more} where id = $1`, [id]);
@@ -64,7 +68,7 @@ test("clicking many times: the same click makes one, and different clicks leave 
   assert.equal(new Set(same.map((s) => s.id)).size, 1);
   await Promise.all(Array.from({ length: 8 }, () => start(p)));
   const all = await fn("api_workspaces", p);
-  assert.deepEqual(all.map((w) => [w.name, w.statementCount]), [["Workspace 1", 1]]);
+  assert.deepEqual(all.map((w) => [w.name, w.reportCount]), [["Workspace 1", 1]]);
   await refuses(uploaded(p, same[0].id), "NOT_FOUND");
   const other = await person();
   assert.notEqual((await start(other, null, "a.pdf", 9, key)).id, same[0].id, "another person's key means nothing");
@@ -81,7 +85,7 @@ test("one report at a time, also in another workspace, by password or by retry",
   for (const status of ["queued", "reading", "learning_format", "building_report"]) {
     await later(busy.id, `status = '${status}'`);
     for (const w of [null, w1.id, w2.id]) await refuses(start(p, w), "REPORT_IN_PROGRESS");
-    await refuses(fn("api_give_password", p, locked.id, "x"), "REPORT_IN_PROGRESS");
+    await refuses(fn("api_give_password", p, locked.id, locked.files[0].id, "x"), "REPORT_IN_PROGRESS");
     await refuses(fn("api_retry_statement", p, broken.id), "REPORT_IN_PROGRESS");
   }
   assert.deepEqual(await balance(p), { available: 7, held: 2 });
@@ -101,9 +105,9 @@ test("two started at the same moment: only one runs", async () => {
   assert.deepEqual(await balance(p), { available: 8, held: 1 });
 });
 
-test("20 uploads an hour, even when nothing is ever read", async () => {
+test("60 files an hour, even when nothing is ever read", async () => {
   const p = await person();
-  for (let i = 0; i < 20; i++) await start(p, null, "big.pdf", 20971520);
+  for (let i = 0; i < 10; i++) await startMany(p, Array(6).fill("big.pdf"));
   await refuses(start(p), "RATE_LIMITED");
   assert.equal((await fn("api_workspaces", p)).length, 1);
 });
@@ -111,7 +115,7 @@ test("20 uploads an hour, even when nothing is ever read", async () => {
 test("stray files are swept up, wanted ones stay", async () => {
   const p = await person();
   const s = await start(p);
-  const { path } = await fn("api_statement_file", p, s.id);
+  const path = await fileOf(p, s.id);
   await admin.query("insert into storage.objects (bucket_id, name, created_at) values ('files', 'stray.pdf', now() - interval '1 hour'), ('files', 'new.pdf', now()), ('files', $1, now() - interval '1 hour')", [path]);
   const files = await fn("clean_up");
   assert.deepEqual([files.includes("stray.pdf"), files.includes("new.pdf"), files.includes(path)], [true, false, false]);
@@ -147,19 +151,56 @@ test("uploads: wrong type, too large, someone else's workspace, no credit", asyn
 test("one statement: held, read, charged once, and the uploaded file goes", async () => {
   const p = await person();
   const s = await start(p);
-  const file = (await fn("api_statement_file", p, s.id)).path;
+  const file = await fileOf(p, s.id);
   await Promise.all([1, 2, 3].map(() => uploaded(p, s.id)));
   assert.equal((await one("select count(*)::int n from jobs where statement_id = $1", [s.id])).n, 1);
   assert.deepEqual(await balance(p), { available: 0, held: 1 });
   const { job, done } = await work(good);
-  assert.deepEqual([job.path, job.user, done], [file, p, true]);
+  assert.deepEqual([job.files[0].path, job.user, done], [file, p, true]);
   const got = await get(p, s.id);
-  assert.deepEqual([got.status, got.accountEnd, got.moneyIn, got.months.length], ["ready", "4821", 500, 1]);
+  assert.deepEqual([got.status, got.accountEnds[0], got.moneyIn, got.months.length], ["ready", "4821", 500, 1]);
   assert.deepEqual(await balance(p), { available: 0, held: 0 });
   assert.equal(await fn("finish_job", job.job, job.attempt, { status: "failed" }), false, "told twice");
   assert.ok((await fn("clean_up")).includes(file));
   assert.equal((await fn("api_report", p, s.id)).title, "Asha");
   assert.deepEqual((await fn("api_credits", p)).items.map((t) => t.type).sort(), ["charge", "grant", "hold"]);
+});
+
+test("up to 6 files, one report, one credit; one bad file refuses them all", async () => {
+  const p = await person();
+  await refuses(startMany(p, []), "INVALID_INPUT");
+  await refuses(startMany(p, Array(7).fill("a.pdf")), "INVALID_INPUT");
+  await refuses(startMany(p, ["a.pdf", "b.csv"]), "FILE_TYPE_NOT_SUPPORTED");
+  await refuses(fn("api_start_report", p, null, JSON.stringify({ fileName: "a.pdf", sizeBytes: 9 }), randomUUID()), "INVALID_INPUT");
+  assert.deepEqual(await fn("api_workspaces", p), []);
+  const { report, paths } = await startMany(p, ["a.pdf", "b.xlsx", "c.pdf", "d.pdf", "e.pdf", "f.xls"]);
+  assert.deepEqual([report.files.map((f) => f.fileName).join(), new Set(paths).size], ["a.pdf,b.xlsx,c.pdf,d.pdf,e.pdf,f.xls", 6]);
+  await uploaded(p, report.id);
+  assert.deepEqual(await balance(p), { available: 0, held: 1 });
+  await work({ status: "failed", error: "DIFFERENT_BANKS" });
+  assert.deepEqual([(await get(p, report.id)).error, await balance(p)], ["DIFFERENT_BANKS", { available: 1, held: 0 }]);
+  const files = await fn("clean_up");
+  assert.ok(paths.every((f) => files.includes(f)), "all six files go");
+  await fn("files_deleted", files);
+});
+
+test("two locked files: a password that worked is kept while the other is asked for", async () => {
+  const p = await person();
+  const { report: r } = await startMany(p, ["a.pdf", "b.pdf"]);
+  await uploaded(p, r.id);
+  await work({ status: "needs_password" });
+  await fn("api_give_password", p, r.id, r.files[0].id, "one");
+  const states = (a, b) => ({ status: "needs_password", files: [{ id: r.files[0].id, state: a }, { id: r.files[1].id, state: b }] });
+  await work(states("ok", "needs_password"));
+  assert.deepEqual((await get(p, r.id)).files.map((f) => f.state), ["ok", "needs_password"]);
+  await refuses(fn("api_give_password", p, r.id, r.files[0].id, "again"), "INVALID_INPUT");
+  const other = await person();
+  const { report: theirs } = await startMany(other, ["x.pdf"]);
+  await refuses(fn("api_give_password", p, r.id, theirs.files[0].id, "x"), "INVALID_INPUT");
+  await fn("api_give_password", p, r.id, r.files[1].id, "two");
+  const { job } = await work(good);
+  assert.deepEqual(job.files.map((f) => f.sealed), ["one", "two"]);
+  assert.equal((await one("select count(*)::int n from sealed_passwords x join statement_files f on f.id = x.file_id where f.statement_id = $1", [r.id])).n, 0);
 });
 
 test("a failed reading returns the credit once; a retry holds it again and can be charged", async () => {
@@ -182,13 +223,13 @@ test("a locked file keeps the same credit held; three wrong passwords return it"
   await work({ status: "needs_password" });
   for (let i = 0; i < 3; i++) {
     assert.deepEqual([(await get(p, s.id)).status, await balance(p)], ["needs_password", { available: 0, held: 1 }]);
-    await fn("api_give_password", p, s.id, "sealed");
+    await fn("api_give_password", p, s.id, s.files[0].id, "sealed");
     const { job } = await work({ status: "needs_password", error: "WRONG_PASSWORD" });
-    assert.equal(job.sealed, "sealed");
+    assert.equal(job.files[0].sealed, "sealed");
   }
   const got = await get(p, s.id);
   assert.deepEqual([got.status, got.error, await balance(p)], ["failed", "TOO_MANY_PASSWORD_TRIES", { available: 1, held: 0 }]);
-  assert.equal((await one("select count(*)::int n from sealed_passwords where statement_id = $1", [s.id])).n, 0);
+  assert.equal((await one("select count(*)::int n from sealed_passwords where file_id = $1", [s.files[0].id])).n, 0);
 });
 
 // The first request is still unfinished when the second arrives, every time: no luck involved.
@@ -216,7 +257,7 @@ test("deleting a workspace returns a held credit and lists every file", async ()
   const s = await queued(p);
   await work(good);
   const t = await queued(p, s.workspaceId);
-  const { path } = await fn("api_statement_file", p, t.id);
+  const path = await fileOf(p, t.id);
   await fn("api_delete_workspace", p, s.workspaceId);
   assert.deepEqual(await balance(p), { available: 1, held: 0 });
   const files = await fn("clean_up");
@@ -258,7 +299,7 @@ test("cleaning: old files, passwords that never came, 30-day reports, abandoned 
   await work({ status: "needs_password" });
   const done = await made(p);
   const left = await start(p);
-  const lockedFile = (await fn("api_statement_file", p, locked.id)).path;
+  const lockedFile = await fileOf(p, locked.id);
   await later(locked.id, "file_removed_at = now()");
   await later(done.id, "report_removed_at = now()");
   await later(left.id, "uploaded_at = now() - interval '4 hours'");
@@ -278,7 +319,7 @@ test("cleaning: old files, passwords that never came, 30-day reports, abandoned 
 test("the workspace list says what is going on inside", async () => {
   const p = await person(3);
   const s = await queued(p);
-  const seen = async () => { const [w] = await fn("api_workspaces", p); return [w.processing, w.needsPassword, w.statementCount]; };
+  const seen = async () => { const [w] = await fn("api_workspaces", p); return [w.processing, w.needsPassword, w.reportCount]; };
   assert.deepEqual(await seen(), [true, false, 1]);
   await work({ status: "needs_password" });
   assert.deepEqual(await seen(), [false, true, 1]);

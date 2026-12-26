@@ -11,7 +11,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 
 | What we tried | What happens | |
 |---|---|---|
-| B opens, renames, deletes, uploads to or downloads A's workspace, statement, report or payment | "We could not find that" | PASS |
+| B opens, renames, deletes, uploads to or downloads A's workspace, report or payment | "We could not find that" | PASS |
 | No sign-in, or a made-up one | Refused | PASS |
 | Reading our tables straight from the browser, signed in or not | Refused | PASS, LIVE |
 | Giving yourself credits, or marking a payment paid, straight in the database | Refused | PASS, LIVE |
@@ -22,13 +22,26 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 
 | What we tried | What happens | |
 |---|---|---|
-| The same upload click 10 times at once | 1 statement, 1 workspace, 1 credit held | PASS |
+| The same upload click 10 times at once | 1 report, 1 workspace, 1 credit held | PASS |
 | Starting a new report while one is being made, in the same, another or a new workspace | "Another report is being made" | PASS, LIVE |
 | Getting around that with a password or "Try again" on another statement | Same answer | PASS |
 | Two started at exactly the same moment | Only one runs | PASS |
 | "The file has arrived" told 10 times | Read once, 1 credit | PASS |
-| Many uploads that are never finished | Only the last one stays. 20 an hour at most | PASS |
+| Many uploads that are never finished | Only the last one stays. 60 files an hour at most | PASS |
 | More than 30 readings a day, also by deleting them in between | Refused until tomorrow | PASS |
+
+## Several files in one report
+
+| What we tried | What happens | |
+|---|---|---|
+| 1 to 6 files of one bank | One report, 1 credit | PASS |
+| 0 or 7 files, or one of a wrong type | Refused before anything is uploaded | PASS |
+| One of the files cannot be read | No report, credit back, all files deleted | PASS |
+| Files of two different banks | No report, credit back, and it says why | PASS |
+| One bank we could not name next to a known one | Allowed: we cannot be sure they differ | PASS |
+| The same statement twice | Its entries are counted once | PASS |
+| One locked file among open ones, or two with different passwords | Asks only for those, keeps the ones that worked | PASS |
+| Giving a password for another person's file | Refused | PASS |
 
 ## Payments and credits
 

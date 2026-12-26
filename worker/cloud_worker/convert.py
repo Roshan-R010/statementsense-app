@@ -1,4 +1,4 @@
-"""One read statement -> what the website shows (contracts/v2/types.ts). Money becomes paise."""
+"""The read statements of one report -> what the website shows (contracts/v2/types.ts). Money becomes paise."""
 from __future__ import annotations
 
 from datetime import date
@@ -21,53 +21,68 @@ def day(d: date) -> str:
     return f"{d.day} {d:%b}"
 
 
-def no_report(outcome) -> dict:
-    """A statement that did not become a report."""
-    if outcome.status == service.NEEDS_PASSWORD:
-        return {"status": "needs_password", "message": outcome.message}
-    if outcome.status == service.WRONG_PASSWORD:
-        return {"status": "needs_password", "error": "WRONG_PASSWORD"}
+def failed(outcome) -> str:
+    """Why a statement cannot go into a report: an ErrorCode."""
     unknown = outcome.status == service.REJECTED and (outcome.loaded is None or not outcome.loaded.check.rows_checked
                                                       or outcome.loaded.statement.bank == service.UNKNOWN)
-    return {"status": "failed", "error": "FORMAT_NOT_SUPPORTED" if unknown else "STATEMENT_UNREADABLE"}
+    return "FORMAT_NOT_SUPPORTED" if unknown else "STATEMENT_UNREADABLE"
 
 
-def problem(loaded, report) -> dict | None:
+def different_banks(loaded: list) -> bool:
+    """A bank we could not name ("New bank") proves nothing."""
+    return len({ls.statement.bank for ls in loaded} - {"New bank"}) > 1
+
+
+def problem(loaded: list, report) -> dict | None:
     """The red box. "check" is a gap our reader left or an opening balance to compare: never called suspicious."""
-    if loaded.check.ok:
+    off = [ls for ls in loaded if not ls.check.ok]
+    if not off:
         return None
-    st, check = loaded.statement, loaded.check
-    places = []
-    for b in check.breaks[:MOST]:
-        t = st.transactions[b.index]
-        places.append({"page": t.page_no, "date": t.date.isoformat(), "description": t.description[:200],
-                       "shouldBe": paise(b.expected), "printed": paise(b.printed),
-                       "gap": None if b.printed is None else paise(abs(b.printed - b.expected))})
-    n, off, pages = len(check.breaks), gap_amount(check), check_pages(loaded)
-    where = f"{st.place} {page_list(pages)}" if len(pages) == 1 else f"{st.place}s {page_list(pages)}"
+    several = len(loaded) > 1
+    n, checked = sum(len(ls.check.breaks) for ls in off), sum(ls.check.rows_checked for ls in loaded)
+    places, where, other = [], [], []
+    for ls in off:
+        st, named = ls.statement, f"{ls.file_name}, " if several else ""
+        for b in ls.check.breaks:
+            t = st.transactions[b.index]
+            places.append({"fileName": ls.file_name, "page": t.page_no, "date": t.date.isoformat(), "description": t.description[:200],
+                           "shouldBe": paise(b.expected), "printed": paise(b.printed),
+                           "gap": None if b.printed is None else paise(abs(b.printed - b.expected))})
+        if ls.check.breaks:
+            pages = check_pages(ls)
+            where.append(f"{named}{st.place}{'' if len(pages) == 1 else 's'} {page_list(pages)}")
+        elif ls.opening_unclear:
+            other.append(f"{ls.file_name}: {opening_differs(st)}" if several else opening_differs(st))
+        else:
+            totals = next((x.totals for x in report.suspicious if x.statement_no == st.statement_no), [])
+            other.append((f"{ls.file_name}: " if several else "") + (" ".join(totals) or "The totals do not match the entries."))
+    gap = sum((gap_amount(ls.check) for ls in off), Decimal(0))
     if n == 1:
-        when = day(st.transactions[check.breaks[0].index].date)
-        short = f"{when} is off by ₹{inr(off)}. Check it by hand." if off else f"{when} does not add up. Check it by hand."
-        long = f"1 of {check.rows_checked} entries does not add up: {where}, {when}{f', gap of ₹{inr(off)}' if off else ''}."
+        when = day(date.fromisoformat(places[0]["date"]))
+        short = f"{when} is off by ₹{inr(gap)}. Check it by hand." if gap else f"{when} does not add up. Check it by hand."
+        long = f"1 of {checked} entries does not add up: {where[0]}, {when}{f', gap of ₹{inr(gap)}' if gap else ''}."
     elif n:
         short = f"{n} entries do not add up. Check them by hand."
-        long = f"{n} of {check.rows_checked} entries do not add up: {where}{f', ₹{inr(off)} in all' if off else ''}."
-    elif loaded.opening_unclear:
-        short, long = "The opening balance is different. Check it by hand.", opening_differs(st)
+        long = f"{n} of {checked} entries do not add up: {'; '.join(where)}{f', ₹{inr(gap)} in all' if gap else ''}."
     else:
-        short = "The totals do not match the entries. Check them by hand."
-        long = " ".join(report.suspicious[0].totals) if report.suspicious else short
-    return {"kind": "suspicious" if loaded.suspicious else "check", "entries": n, "checked": check.rows_checked,
-            "short": short, "long": long, "places": places}
+        short = ("The opening balance is different. Check it by hand." if all(ls.opening_unclear for ls in off)
+                 else "The totals do not match the entries. Check them by hand.")
+        long = ""
+    return {"kind": "suspicious" if any(ls.suspicious for ls in off) else "check", "entries": n, "checked": checked,
+            "short": short, "long": " ".join([long, *other]).strip(), "places": places[:MOST]}
 
 
-def ready(outcome, report) -> dict:
-    """The row on the workspace page, and the whole report page. `report` is analyse([outcome.loaded])."""
-    loaded = outcome.loaded
-    st, total = loaded.statement, report.cashflow.total
+def ready(outcomes: list, report) -> dict:
+    """The row on the workspace page, and the whole report page. `report` is analyse() of the outcomes' statements."""
+    loaded = [o.loaded for o in outcomes]
+    statements, total = [ls.statement for ls in loaded], report.cashflow.total
+    only = report.accounts[0] if len(report.accounts) == 1 else None
+    bank = next((st.bank for st in statements if st.bank != "New bank"), statements[0].bank)
+    worst = max((o.status for o in outcomes), key=list(STATUS).index)
+    froms, tos = [st.period_from for st in statements if st.period_from], [st.period_to for st in statements if st.period_to]
     months = [{"month": f"{m.month:%Y-%m}", "moneyIn": paise(m.credit), "moneyOut": paise(m.debit)} for m in report.cashflow.months]
     # The first lines repeat what the red box says
-    repeats = len(report.suspicious) + int(loaded.reader_gap) + int(loaded.opening_unclear)
+    repeats = len(report.suspicious) + sum(int(ls.reader_gap) + int(ls.opening_unclear) for ls in loaded)
     parties = {side: [{"name": p.name, "amount": paise(p.amount), "entries": p.entries}
                       for p in _side(report.transactions, credit=side == "paidIn")[:MOST]] for side in ("paidIn", "paidOut")}
     returned = [{"date": b.date.isoformat(), "chequeNo": b.cheque_no, "amount": paise(b.amount), "reason": b.reason,
@@ -75,11 +90,11 @@ def ready(outcome, report) -> dict:
     returned += [{"date": t.txn.date.isoformat(), "chequeNo": "", "amount": paise(abs(t.txn.amount)), "reason": t.reason,
                   "direction": ""} for t in report.returns.transfer_returns]
     page = {
-        "title": report.borrower or st.bank,
+        "title": report.borrower or bank,
         "overview": {
             "moneyIn": paise(total.credit), "moneyOut": paise(total.debit), "net": paise(total.credit - total.debit),
-            "averageBalance": paise(total.avg_balance), "openingBalance": paise(st.opening_balance),
-            "closingBalance": paise(st.transactions[-1].balance) if st.transactions else None,
+            "averageBalance": paise(total.avg_balance), "openingBalance": paise(only.opening_balance) if only else None,
+            "closingBalance": paise(only.transactions[-1].balance) if only and only.transactions else None,
             "worthALook": [{"level": f.level, "text": f.text} for f in report.flags[repeats:]],
         },
         "cashflow": [{**row, "averageBalance": paise(m.avg_balance), "entriesIn": int(m.cr_entries),
@@ -95,9 +110,10 @@ def ready(outcome, report) -> dict:
         "checks": [{"name": c.name, "ok": c.ok, "detail": c.detail} for c in report.checks],
     }
     return {
-        "status": STATUS[outcome.status], "message": outcome.message, "bank": st.bank, "holder": report.borrower,
-        "accountEnd": st.account_no[-4:] or None,
-        "periodFrom": st.period_from and st.period_from.isoformat(), "periodTo": st.period_to and st.period_to.isoformat(),
-        "entryCount": len(st.transactions), "moneyIn": paise(total.credit), "moneyOut": paise(total.debit),
+        "status": STATUS[worst], "bank": bank,
+        "message": outcomes[0].message if len(outcomes) == 1 else f"{len(report.transactions)} entries from {len(outcomes)} statements.", "holder": report.borrower,
+        "accountEnds": [a.account_no[-4:] for a in report.accounts if a.account_no],
+        "periodFrom": min(froms).isoformat() if froms else None, "periodTo": max(tos).isoformat() if tos else None,
+        "entryCount": len(report.transactions), "moneyIn": paise(total.credit), "moneyOut": paise(total.debit),
         "months": months, "problem": problem(loaded, report), "report": page,
     }

@@ -17,17 +17,19 @@ ROWS = [("01/02/2026", "OPENING BALANCE", "", "", "10,000.00"), ("03/02/2026", "
         ("14/02/2026", "ATM WDL 22", "1,000.00", "", "9,000.00"), ("20/02/2026", "IMPS/P2A/3333/KUMAR", "", "750.00", "9,750.00")]
 
 
-def statement(name, holder="RAMESH TRADERS", party="NEFT-SUPPLIER ONE", times=1):
+def statement(name, holder="RAMESH TRADERS", party="NEFT-SUPPLIER ONE", times=1, bank="Karnataka Bank Ltd, IFSC KARB0000123", month="02"):
     big = lambda c: f"{float(c.replace(',', '')) * times:,.2f}" if c else c  # noqa: E731
-    rows = [(d, party if p == "NEFT-SUPPLIER ONE" else p, *map(big, money)) for d, p, *money in ROWS]
+    rows = [(d.replace("/02/", f"/{month}/"), party if p == "NEFT-SUPPLIER ONE" else p, *map(big, money)) for d, p, *money in ROWS]
     esc = lambda c: c.replace("<", "&lt;")  # noqa: E731 - printed as text in the statement
     table = "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in r) + "</tr>" for r in rows)
-    print_pdf(f"""<body style="font: 9px Arial"><p>Karnataka Bank Ltd, IFSC KARB0000123</p><p>Customer Name: {esc(holder)}</p>
-      <p>A/c No: 123456789012</p><p>Statement period: 01/02/2026 to 28/02/2026</p><table style="border-collapse: collapse; width: 100%">
+    print_pdf(f"""<body style="font: 9px Arial"><p>{bank}</p><p>Customer Name: {esc(holder)}</p>
+      <p>A/c No: 123456789012</p><p>Statement period: 01/{month}/2026 to 28/{month}/2026</p><table style="border-collapse: collapse; width: 100%">
       <tr>{"".join(f"<th>{h}</th>" for h in HEAD)}</tr>{table}</table><p>End of statement</p>""", out / name)
 
 
 statement("good.pdf")
+statement("april.pdf", month="04")
+statement("other_bank.pdf", bank="South Indian Bank Ltd, IFSC SIBL0000123")
 code = f'<img src="{spy}">'
 statement("webcode.pdf", holder=f"RAMESH {code}", party=f"NEFT-{code}", times=100)
 print_pdf(f"<body>{code}</body>", out / "trap.pdf")  # the trap does catch web code that is not made harmless

@@ -3,6 +3,7 @@
 Newest first. Only branch1 edits this file.
 Start each line with DONE, WAITING or REQUEST, then the step.
 
+- DONE: one report is made from 1 to 6 statements of one bank, chosen together on the main page. 1 credit = 1 report. One file fails: all fail. The billing design's text "One credit reads one statement" is out of date.
 - DONE: steps 1D and 1E, rebuilt for the new designs: contract version 2, database, API and worker, tested on this computer. Nothing is online yet.
   - Security test done: `secure/TESTED.md`. New for branch3: one report at a time (`REPORT_IN_PROGRESS`), and `requestKey` when starting an upload.
   - branch3: 3C can start on `contracts/v2/` once this is merged. The old contract stays until your pages have moved.

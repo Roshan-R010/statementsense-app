@@ -23,7 +23,8 @@ ROWS = [("01/02/2026", "OPENING BALANCE", "", "", "10,000.00"), ("03/02/2026", "
 class FakeStore:
     def __init__(self, file=b"x", sealed=None, wanted=True, alive=True, spent=0):
         self.file, self.wanted, self.alive = file, wanted, alive
-        self.jobs = [{"job": "j1", "attempt": 1, "statement": "s1", "user": "u1", "path": "u1/statements/s1.pdf", "sealed": sealed, "aiPaiseToday": spent}]
+        self.jobs = [{"job": "j1", "attempt": 1, "report": "r1", "user": "u1", "aiPaiseToday": spent,
+                      "files": [{"id": "f1", "path": "u1/statements/r1-1.pdf", "fileName": "october.pdf", "sealed": sealed}]}]
         self.stages, self.result, self.files, self.deleted = [], None, {}, []
 
     def run(self, name, **args):
@@ -75,26 +76,26 @@ def test_a_real_file_becomes_a_report_shaped_like_the_contract(tmp_path):
       <table style="border-collapse: collapse; width: 100%"><tr>{head}</tr>{body}</table><p>End of statement</p>""", tmp_path / "s.pdf")
     store = FakeStore(pdf.read_bytes())
     r = work(store)
-    assert (r["status"], r["moneyIn"], r["moneyOut"], r["accountEnd"], r["report"]["title"]) == ("ready", 475000, 500000, "9012", "RAMESH TRADERS")
+    assert (r["status"], r["moneyIn"], r["moneyOut"], r["accountEnds"], r["report"]["title"]) == ("ready", 475000, 500000, ["9012"], "RAMESH TRADERS")
     assert store.files[r["reportPath"]].startswith(b"%PDF")
     assert "building_report" in store.stages
     script = (HERE.parents[2] / "contracts" / "v2" / "samples.ts").as_uri()
-    sample = json.loads(subprocess.run(["node", "--input-type=module", "-e", f"import('{script}').then(s => console.log(JSON.stringify(s.reports.ready)))"],
+    sample = json.loads(subprocess.run(["node", "--input-type=module", "-e", f"import('{script}').then(s => console.log(JSON.stringify(s.reportPages.ready)))"],
                                        capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     want, got = keys(sample), keys(r["report"])
-    want.pop("statement")
+    want.pop("report")
     assert got.keys() == want.keys()
     for part in ("overview", "cashflow", "parties", "checks"):
         assert got[part] == want[part], part
     assert got["loansAndReturns"].keys() == want["loansAndReturns"].keys()
-    assert set(r) - {"report", "reportPath", "aiPaise", "holder"} <= set(sample["statement"])
+    assert set(r) - {"report", "reportPath", "aiPaise", "holder"} <= set(sample["report"])
 
 
 def test_the_password_arrives_and_our_keys_do_not(monkeypatch):
     monkeypatch.setenv("SUPABASE_SECRET_KEY", "secret")
     monkeypatch.setenv("WORKER_PRIVATE_KEY_FILE", "secret")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ai")
-    code = "done(status='needs_password', got=sys.stdin.buffer.read().decode(), env=sorted(k for k in os.environ if k[:4] in ('SUPA', 'WORK', 'ANTH')))"
+    code = "done(status='needs_password', got=json.loads(sys.stdin.buffer.read())[0]['password'], env=sorted(k for k in os.environ if k[:4] in ('SUPA', 'WORK', 'ANTH')))"
     r = work(FakeStore(sealed=sealed("pässword 1")), code)
     assert (r["got"], r["env"]) == ("pässword 1", [])
     assert work(FakeStore(spent=4999), code, ai_rupees_a_day=50)["env"] == ["ANTHROPIC_API_KEY"]

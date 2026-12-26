@@ -7,7 +7,7 @@ from analyser.engine import LoadedStatement
 from analyser.model import Statement, Transaction
 from analyser.verify import verify
 
-from cloud_worker.convert import no_report, ready
+from cloud_worker.convert import different_banks, failed, ready
 
 
 def loaded(*balances, own=None, **more):
@@ -21,12 +21,12 @@ def loaded(*balances, own=None, **more):
 
 
 def result(ls, status):
-    return ready(service.FileOutcome(status, "x.pdf", "said", ls), analyse([ls]))
+    return ready([service.FileOutcome(status, "x.pdf", "said", ls)], analyse([ls]))
 
 
 def test_numbers_are_paise_and_every_month_is_listed():
     r = result(loaded("1500", "1300", "1400.50"), service.OK)
-    assert (r["status"], r["problem"], r["accountEnd"], r["entryCount"]) == ("ready", None, "4821", 3)
+    assert (r["status"], r["problem"], r["accountEnds"], r["entryCount"]) == ("ready", None, ["4821"], 3)
     assert (r["moneyIn"], r["moneyOut"]) == (60050, 20000)
     assert [m["month"] for m in r["months"]] == ["2026-10", "2026-11", "2026-12"]
     o = r["report"]["overview"]
@@ -40,7 +40,7 @@ def test_the_statements_own_wrong_number_is_suspicious():
     assert (r["status"], p["kind"], p["entries"], p["checked"]) == ("ready_suspicious", "suspicious", 1, 3)
     assert p["short"] == "19 Nov is off by ₹410. Check it by hand."
     assert p["long"] == "1 of 3 entries does not add up: page 3, 19 Nov, gap of ₹410."
-    assert p["places"][0] | {"description": ""} == {"page": 3, "date": "2026-11-19", "description": "", "shouldBe": 130000, "printed": 89000, "gap": 41000}
+    assert p["places"][0] | {"description": ""} == {"fileName": "x.pdf", "page": 3, "date": "2026-11-19", "description": "", "shouldBe": 130000, "printed": 89000, "gap": 41000}
     assert not any("SUSPICIOUS" in f["text"] for f in r["report"]["overview"]["worthALook"]), "said once, in the red box"
 
 
@@ -58,12 +58,32 @@ def test_only_the_opening_balance_differs():
     assert "opening balance" in p["long"]
 
 
-def test_what_did_not_become_a_report():
+def test_several_statements_in_one_report():
+    good, bad = loaded("1500", "1300", "1400.50"), loaded("1500", "890", "990.50", own=True)
+    good.file_name, bad.file_name = "good.pdf", "bad.pdf"
+    bad.statement.account_no = "000011119999"
+    r = ready([service.FileOutcome(service.SUSPICIOUS, "", "", bad), service.FileOutcome(service.OK, "", "", good)], analyse([bad, good]))
+    assert (r["status"], sorted(r["accountEnds"]), r["entryCount"], r["moneyIn"]) == ("ready_suspicious", ["4821", "9999"], 6, 120100)
+    assert r["problem"]["long"] == "1 of 6 entries does not add up: bad.pdf, page 3, 19 Nov, gap of ₹410."
+    assert r["problem"]["places"][0]["fileName"] == "bad.pdf"
+    assert r["report"]["overview"]["openingBalance"] is None, "two accounts have no one opening balance"
+
+
+def test_the_same_statement_twice_is_counted_once():
+    a, b = loaded("1500", "1300", "1400.50"), loaded("1500", "1300", "1400.50")
+    r = ready([service.FileOutcome(service.OK, "", "", x) for x in (a, b)], analyse([a, b]))
+    assert (r["entryCount"], r["moneyIn"], r["accountEnds"]) == (3, 60050, ["4821"])
+
+
+def test_banks():
+    a, b, new = loaded("1", "2", "3"), loaded("1", "2", "3"), loaded("1", "2", "3")
+    b.statement.bank, new.statement.bank = "Other Bank", "New bank"
+    assert different_banks([a, b]) and not different_banks([a, a]) and not different_banks([a, new])
+
+
+def test_why_a_statement_failed():
     def of(status, ls=None):
-        r = no_report(service.FileOutcome(status, "x.pdf", "said", ls))
-        return r["status"], r.get("error")
-    assert of(service.NEEDS_PASSWORD) == ("needs_password", None)
-    assert of(service.WRONG_PASSWORD) == ("needs_password", "WRONG_PASSWORD")
-    assert of(service.UNREADABLE) == ("failed", "STATEMENT_UNREADABLE")
-    assert of(service.REJECTED) == ("failed", "FORMAT_NOT_SUPPORTED")
-    assert of(service.REJECTED, loaded("1", "2", "3")) == ("failed", "STATEMENT_UNREADABLE")
+        return failed(service.FileOutcome(status, "x.pdf", "said", ls))
+    assert of(service.UNREADABLE) == "STATEMENT_UNREADABLE"
+    assert of(service.REJECTED) == "FORMAT_NOT_SUPPORTED"
+    assert of(service.REJECTED, loaded("1", "2", "3")) == "STATEMENT_UNREADABLE"

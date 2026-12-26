@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { LIMITS } from "../../contracts/v2/types.ts";
-import type { Account, CreditTransaction, Page, Payment, Report, ReportFile, StartedPayment, StartedUpload, Statement, Workspace } from "../../contracts/v2/types.ts";
+import type { Account, CreditTransaction, Page, Payment, Report, ReportPage, ReportPdf, StartedPayment, StartedReport, Workspace } from "../../contracts/v2/types.ts";
 import { apiError, isCode, Refused } from "./errors.ts";
 import { Razorpay } from "./razorpay.ts";
 import { DOWNLOAD_SECONDS, Supabase } from "./supabase.ts";
@@ -103,56 +103,60 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     return c.body(null, 204);
   });
 
-  app.get("/workspaces/:id/statements", async (c) => c.json(pageWithErrors<Statement>(await c.var.db.run("api_statements",
+  app.get("/workspaces/:id/reports", async (c) => c.json(pageWithErrors<Report>(await c.var.db.run("api_statements",
     { p_user: c.var.user, p_workspace: uuid(c.req.param("id")), p_cursor: cursor(c.req.query("cursor")) }))));
-  app.post("/statements", async (c) => {
-    const { fileName, sizeBytes, workspaceId, requestKey } = await body(c.req);
-    if (typeof sizeBytes !== "number" || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1) throw new Refused("INVALID_INPUT");
-    const made = await c.var.db.run<{ statement: Row<Statement>; path: string | null; again: boolean }>("api_start_statement",
-      { p_user: c.var.user, p_workspace: workspaceId == null ? null : uuid(workspaceId), p_file_name: text(fileName, 255), p_size: sizeBytes, p_request_key: key(requestKey) });
-    const arrived = !made.path || made.statement.status !== "uploading" || (made.again && (await c.var.db.size(made.path)) !== null);
-    const started: StartedUpload = { statement: withError<Statement>(made.statement), uploadUrl: arrived ? null : await c.var.db.uploadUrl(made.path!) };
-    return c.json(started);
+  app.post("/reports", async (c) => {
+    const { files, workspaceId, requestKey } = await body(c.req);
+    if (!Array.isArray(files) || files.length < 1 || files.length > LIMITS.filesPerReport)
+      throw new Refused("INVALID_INPUT", `Choose 1 to ${LIMITS.filesPerReport} statements.`);
+    const asked = files.map((f: { fileName?: unknown; sizeBytes?: unknown } | null) => {
+      if (typeof f?.sizeBytes !== "number" || !Number.isSafeInteger(f.sizeBytes) || f.sizeBytes < 1) throw new Refused("INVALID_INPUT");
+      return { fileName: text(f.fileName, 255), sizeBytes: f.sizeBytes };
+    });
+    const made = await c.var.db.run<{ report: Row<Report>; paths: (string | null)[]; again: boolean }>("api_start_report",
+      { p_user: c.var.user, p_workspace: workspaceId == null ? null : uuid(workspaceId), p_files: asked, p_request_key: key(requestKey) });
+    const waiting = made.report.status === "uploading";
+    const uploadUrls = await Promise.all(made.paths.map(async (path) =>
+      !waiting || !path || (made.again && (await c.var.db.size(path)) !== null) ? null : c.var.db.uploadUrl(path)));
+    return c.json({ report: withError<Report>(made.report), uploadUrls } satisfies StartedReport);
   });
-  app.post("/statements/:id/uploaded", async (c) => {
+  app.post("/reports/:id/uploaded", async (c) => {
     const who = { p_user: c.var.user, p_id: uuid(c.req.param("id")) };
-    const { path, status } = await c.var.db.run<{ path: string | null; status: string }>("api_statement_file", who);
-    let size = 1;
+    const { files, status } = await c.var.db.run<{ files: { path: string | null; fileName: string }[]; status: string }>("api_report_uploads", who);
     if (status === "uploading") {
-      const stored = path ? await c.var.db.size(path) : null;
-      if (stored === null) throw new Refused("INVALID_INPUT", "The file has not arrived. Upload it again.");
-      if (stored < 1) throw new Refused("INVALID_INPUT", "This file is empty.");
-      if (stored > LIMITS.maxFileBytes) throw new Refused("FILE_TOO_LARGE");
-      size = stored;
+      await Promise.all(files.map(async ({ path, fileName }) => {
+        const size = path ? await c.var.db.size(path) : null;
+        if (size === null) throw new Refused("INVALID_INPUT", `${fileName} has not arrived. Upload it again.`);
+        if (size < 1) throw new Refused("INVALID_INPUT", `${fileName} is empty.`);
+        if (size > LIMITS.maxFileBytes) throw new Refused("FILE_TOO_LARGE");
+      }));
     }
-    return c.json(withError<Statement>(await c.var.db.run("api_statement_uploaded", { ...who, p_size: size })));
+    return c.json(withError<Report>(await c.var.db.run("api_report_uploaded", who)));
   });
-  app.get("/statements/:id", async (c) =>
-    c.json(withError<Statement>(await c.var.db.run("api_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
-  app.post("/statements/:id/password", async (c) => {
-    const { password } = await body(c.req);
+  app.get("/reports/:id", async (c) =>
+    c.json(withError<Report>(await c.var.db.run("api_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
+  app.post("/reports/:id/password", async (c) => {
+    const { fileId, password } = await body(c.req);
     if (typeof password !== "string" || !password || new TextEncoder().encode(password).length > 128)
       throw new Refused("INVALID_INPUT", "Enter the statement's password.");
-    return c.json(withError<Statement>(await c.var.db.run("api_give_password",
-      { p_user: c.var.user, p_id: uuid(c.req.param("id")), p_sealed: await c.var.db.seal(password) })));
+    return c.json(withError<Report>(await c.var.db.run("api_give_password",
+      { p_user: c.var.user, p_id: uuid(c.req.param("id")), p_file: uuid(fileId), p_sealed: await c.var.db.seal(password) })));
   });
-  app.post("/statements/:id/retry", async (c) =>
-    c.json(withError<Statement>(await c.var.db.run("api_retry_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
-  app.delete("/statements/:id", async (c) => {
+  app.post("/reports/:id/retry", async (c) =>
+    c.json(withError<Report>(await c.var.db.run("api_retry_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
+  app.delete("/reports/:id", async (c) => {
     await c.var.db.run("api_delete_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
     return c.body(null, 204);
   });
-
-  app.get("/statements/:id/report", async (c) => {
-    const report = await c.var.db.run<Omit<Report, "statement"> & { statement: Row<Statement> }>("api_report",
-      { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
-    return c.json({ ...report, statement: withError<Statement>(report.statement) } satisfies Report);
+  app.get("/reports/:id/page", async (c) => {
+    const page = await c.var.db.run<Omit<ReportPage, "report"> & { report: Row<Report> }>("api_report", { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
+    return c.json({ ...page, report: withError<Report>(page.report) } satisfies ReportPage);
   });
-  app.get("/statements/:id/report/file", async (c) => {
+  app.get("/reports/:id/pdf", async (c) => {
     const { path, title } = await c.var.db.run<{ path: string; title: string }>("api_report_file", { p_user: c.var.user, p_id: uuid(c.req.param("id")) });
-    const file: ReportFile = { url: await c.var.db.downloadUrl(path, `${title.replace(/[^\p{L}\p{M}\p{N} ,.-]/gu, "_")}.pdf`),
+    const pdf: ReportPdf = { url: await c.var.db.downloadUrl(path, `${title.replace(/[^\p{L}\p{M}\p{N} ,.-]/gu, "_")}.pdf`),
       expiresAt: new Date(Date.now() + DOWNLOAD_SECONDS * 1000).toISOString() };
-    return c.json(file);
+    return c.json(pdf);
   });
 
   app.get("/credits", async (c) => c.json(await c.var.db.run<Page<CreditTransaction>>("api_credits",

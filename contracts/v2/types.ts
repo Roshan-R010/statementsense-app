@@ -1,7 +1,7 @@
 // Version 2, for the designs of 26 December 2026. Only branch1 edits this folder.
 // Dates and times are ISO 8601 text in UTC. ALL MONEY IS IN PAISE: 100 = Rs 1.
 
-export type StatementStatus =
+export type ReportStatus =
   | "uploading"
   | "queued"
   | "reading" // "Reading transactions"
@@ -15,9 +15,9 @@ export type StatementStatus =
   | "removed"; // the report passed its 30 days
 
 /** These have a report to open and download. */
-export const HAS_REPORT: readonly StatementStatus[] = ["ready", "ready_check", "ready_suspicious"];
-/** Keep asking while a statement has one of these. */
-export const WORKING: readonly StatementStatus[] = ["queued", "reading", "learning_format", "building_report"];
+export const HAS_REPORT: readonly ReportStatus[] = ["ready", "ready_check", "ready_suspicious"];
+/** Keep asking while a report has one of these. */
+export const WORKING: readonly ReportStatus[] = ["queued", "reading", "learning_format", "building_report"];
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
 export type CreditType = "purchase" | "grant" | "hold" | "release" | "charge" | "refund";
@@ -33,6 +33,7 @@ export type ErrorCode =
   | "UPLOAD_EXPIRED" // no password came within 24 hours
   | "STATEMENT_UNREADABLE"
   | "FORMAT_NOT_SUPPORTED"
+  | "DIFFERENT_BANKS" // the files of one report must be of one bank
   | "INSUFFICIENT_CREDITS"
   | "REPORT_IN_PROGRESS" // one at a time for each person, in all workspaces together
   | "RATE_LIMITED"
@@ -46,10 +47,11 @@ export interface ApiError {
 
 export const LIMITS = {
   fileTypes: [".pdf", ".xlsx", ".xls"],
+  filesPerReport: 6,
   maxFileBytes: 20 * 1024 * 1024,
   workspaceNameLength: 60,
   creditsPerPayment: 100,
-  uploadHours: 24, // the uploaded file is deleted once its report is ready, and after 24 hours at the latest
+  uploadHours: 24, // the uploaded files are deleted once the report is ready, and after 24 hours at the latest
   reportDays: 30,
 } as const;
 
@@ -64,9 +66,9 @@ export interface Account {
 export interface Workspace {
   id: string;
   name: string;
-  statementCount: number;
+  reportCount: number;
   processing: boolean; // show "Processing statement"
-  needsPassword: boolean; // a statement in it waits for a password
+  needsPassword: boolean; // a report in it waits for a password
   createdAt: string;
   lastOpenedAt: string;
 }
@@ -83,18 +85,24 @@ export interface Problem {
   checked: number;
   short: string; // "19 Nov is off by ₹590. Check it by hand."
   long: string; // "1 of 857 entries does not add up: page 3, 19 Nov, gap of ₹590."
-  places: { page: number; date: string; description: string; shouldBe: number; printed: number | null; gap: number | null }[]; // first 50
+  places: { fileName: string; page: number; date: string; description: string; shouldBe: number; printed: number | null; gap: number | null }[]; // first 50
 }
 
-/** One uploaded file, and its report once ready. This is a row on the workspace page. */
-export interface Statement {
+export interface StatementFile {
+  id: string;
+  fileName: string;
+  state: "waiting" | "ok" | "needs_password" | "wrong_password" | "failed"; // "failed": this is the one that stopped the report
+}
+
+/** One report, made from 1 to 6 files of one bank. This is a row on the workspace page. */
+export interface Report {
   id: string;
   workspaceId: string;
   workspaceName: string;
-  fileName: string; // show this until bank is known
-  status: StatementStatus;
+  files: StatementFile[]; // show the names until bank is known
+  status: ReportStatus;
   bank: string | null; // "Bank of Baroda"
-  accountEnd: string | null; // "4821"
+  accountEnds: string[]; // ["4821"]. More than one when the files are of different accounts
   periodFrom: string | null; // date only: 2026-10-01
   periodTo: string | null;
   entryCount: number | null;
@@ -105,21 +113,21 @@ export interface Statement {
   message: string | null; // the reader's own words, safe to show
   error: ApiError | null; // for failed, and for a wrong password
   uploadedAt: string;
-  reportRemovedAt: string | null;
+  removedAt: string | null; // when it will be deleted
 }
 
 export type FlagLevel = "high" | "watch" | "info";
 
 /** Everything on the report page. Each part is one tab. */
-export interface Report {
-  statement: Statement;
+export interface ReportPage {
+  report: Report;
   title: string; // the account holder, or the bank when no name is printed
   overview: {
     moneyIn: number;
     moneyOut: number;
     net: number;
     averageBalance: number | null;
-    openingBalance: number | null;
+    openingBalance: number | null; // null when there is more than one account
     closingBalance: number | null;
     worthALook: { level: FlagLevel; text: string }[];
   };
@@ -137,7 +145,7 @@ export interface CreditTransaction {
   id: string;
   type: CreditType;
   amount: number; // the change to available credits. "charge" is 0: the hold already took it
-  statementId: string | null;
+  reportId: string | null;
   paymentId: string | null;
   createdAt: string;
 }
@@ -157,15 +165,14 @@ export interface Page<T> {
 
 // Requests
 export interface NameWorkspace { name: string }
-export interface StartUpload {
-  fileName: string;
-  sizeBytes: number;
+export interface StartReport {
+  files: { fileName: string; sizeBytes: number }[]; // 1 to 6, all of one bank
   workspaceId: string | null; // null: a new "Workspace 1", "Workspace 2"... is made for it
-  requestKey: string; // a new random id for each file chosen; the same one when repeating the request
+  requestKey: string; // a new random id each time files are chosen; the same one when repeating the request
 }
-export interface StartedUpload { statement: Statement; uploadUrl: string | null } // null: the file has already arrived
-export interface GivePassword { password: string }
-export interface ReportFile { url: string; expiresAt: string }
+export interface StartedReport { report: Report; uploadUrls: (string | null)[] } // in the order of files. null: that file has already arrived
+export interface GivePassword { fileId: string; password: string } // also tried on the other locked files
+export interface ReportPdf { url: string; expiresAt: string }
 export interface StartPayment {
   credits: number; // 1 to 100
   requestKey: string; // a new random id per click; reuse it when retrying, so nobody pays twice

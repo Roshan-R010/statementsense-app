@@ -36,7 +36,7 @@ before(async () => {
       const args = Object.entries(JSON.parse(body));
       try {
         const sql = `select ${path.split("/").pop()}(${args.map(([k], i) => `${k} => $${i + 1}`)}) r`;
-        return send(200, (await database.pool.query(sql, args.map(([, v]) => v))).rows[0].r ?? null);
+        return send(200, (await database.pool.query(sql, args.map(([k, v]) => (k === "p_files" ? JSON.stringify(v) : v)))).rows[0].r ?? null);
       } catch (e) { return send(400, { message: e.message, details: e.detail, code: e.code }); }
     }
     const file = path.split("/files/")[1];
@@ -68,12 +68,12 @@ async function person(credits = 1) {
     return r.status === 204 ? null : r.json();
   };
 }
-async function send(me, name) {
-  const data = readFileSync(join(dir, name));
-  const { statement, uploadUrl } = await me("POST", "/statements", { fileName: name, sizeBytes: data.length, workspaceId: null, requestKey: randomUUID() });
-  files.set(decodeURIComponent(new URL(uploadUrl).pathname).split("/files/")[1], data);
-  assert.equal((await me("POST", `/statements/${statement.id}/uploaded`)).status, "queued");
-  return statement.id;
+async function send(me, ...names) {
+  const data = names.map((n) => readFileSync(join(dir, n)));
+  const { report, uploadUrls } = await me("POST", "/reports", { files: names.map((fileName, i) => ({ fileName, sizeBytes: data[i].length })), workspaceId: null, requestKey: randomUUID() });
+  uploadUrls.forEach((url, i) => files.set(decodeURIComponent(new URL(url).pathname).split("/files/")[1], data[i]));
+  assert.equal((await me("POST", `/reports/${report.id}/uploaded`)).status, "queued");
+  return report.id;
 }
 const work = () => run(python, [here("one_job.py")], { timeout: 90_000, env: { ...process.env, ANALYSER_DIR, ANTHROPIC_API_KEY: "", SUPABASE_URL: address,
   SUPABASE_SECRET_KEY: "sb_secret_test", WORKER_TEST_KEY: keys.privateKey.export({ type: "pkcs8", format: "pem" }) } });
@@ -83,23 +83,24 @@ test("from file to report page and PDF; web code inside a statement does nothing
   const [a, b, c] = [await person(), await person(), await person()];
   const [good, web, locked] = [await send(a, "good.pdf"), await send(b, "webcode.pdf"), await send(c, "locked.xlsx")];
   await work();
-  const report = await a("GET", `/statements/${good}/report`);
-  assert.deepEqual([report.statement.status, report.title, report.overview.moneyIn, report.overview.moneyOut, report.statement.workspaceName],
+  const report = await a("GET", `/reports/${good}/page`);
+  assert.deepEqual([report.report.status, report.title, report.overview.moneyIn, report.overview.moneyOut, report.report.workspaceName],
     ["ready", "RAMESH TRADERS", 475000, 500000, "Workspace 1"]);
-  assert.ok((await a("GET", `/statements/${good}/report/file`)).url);
+  assert.ok((await a("GET", `/reports/${good}/pdf`)).url);
   assert.deepEqual([await credits(a), (await a("GET", "/workspaces"))[0].processing], [{ available: 0, held: 0 }, false]);
-  assert.equal((await b("GET", `/statements/${good}/report`)).code, "NOT_FOUND");
-  assert.match(JSON.stringify(await b("GET", `/statements/${web}/report`)), /<img|IMG/i, "the text is there, as text");
+  assert.equal((await b("GET", `/reports/${good}/page`)).code, "NOT_FOUND");
+  assert.match(JSON.stringify(await b("GET", `/reports/${web}/page`)), /<img|IMG/i, "the text is there, as text");
   assert.equal(spied, 0, "and nothing was fetched while making the PDF");
   assert.ok([...files.keys()].every((f) => f.includes("/reports/") || f.endsWith(".xlsx")), "read files are gone from storage");
 
-  assert.equal((await c("GET", `/statements/${locked}`)).status, "needs_password");
-  await c("POST", `/statements/${locked}/password`, { password: "wrong" });
+  assert.equal((await c("GET", `/reports/${locked}`)).status, "needs_password");
+  const fileId = (await c("GET", `/reports/${locked}`)).files[0].id;
+  await c("POST", `/reports/${locked}/password`, { fileId, password: "wrong" });
   await work();
-  assert.equal((await c("GET", `/statements/${locked}`)).error.code, "WRONG_PASSWORD");
-  await c("POST", `/statements/${locked}/password`, { password: "pässword 1" });
+  assert.equal((await c("GET", `/reports/${locked}`)).error.code, "WRONG_PASSWORD");
+  await c("POST", `/reports/${locked}/password`, { fileId, password: "pässword 1" });
   await work();
-  assert.equal((await c("GET", `/statements/${locked}`)).status, "ready");
+  assert.equal((await c("GET", `/reports/${locked}`)).status, "ready");
   assert.deepEqual(await credits(c), { available: 0, held: 0 });
 });
 
@@ -112,10 +113,30 @@ test("broken and hostile files: a clear answer, the credit back, and the next pe
   const good = await send(last, "good.pdf");
   await work();
   for (const [i, name] of bad.entries()) {
-    const s = await people[i]("GET", `/statements/${ids[i]}`);
+    const s = await people[i]("GET", `/reports/${ids[i]}`);
     assert.deepEqual([s.status, ["STATEMENT_UNREADABLE", "FORMAT_NOT_SUPPORTED"].includes(s.error?.code)], ["failed", true], `${name}: ${s.error?.code}`);
     assert.deepEqual(await credits(people[i]), { available: 1, held: 0 }, name);
   }
-  assert.equal((await last("GET", `/statements/${good}`)).status, "ready");
+  assert.equal((await last("GET", `/reports/${good}`)).status, "ready");
   assert.equal(spied, 0);
+});
+
+test("several files: one report, one credit; one bad file or another bank fails them all", async () => {
+  const people = await Promise.all([1, 2, 3, 4].map(() => person()));
+  const ids = [await send(people[0], "good.pdf", "april.pdf"), await send(people[1], "good.pdf", "garbage.pdf"),
+    await send(people[2], "good.pdf", "other_bank.pdf"), await send(people[3], "good.pdf", "locked.xlsx")];
+  await work();
+  const page = await people[0]("GET", `/reports/${ids[0]}/page`);
+  assert.deepEqual([page.report.status, page.overview.moneyIn, page.report.accountEnds, page.report.files.map((f) => f.state)], ["ready", 950000, ["9012"], ["ok", "ok"]]);
+  assert.deepEqual(page.cashflow.map((m) => [m.month, m.moneyIn]), [["2026-02", 475000], ["2026-03", 0], ["2026-04", 475000]]);
+  assert.deepEqual(await credits(people[0]), { available: 0, held: 0 });
+  const bad = await people[1]("GET", `/reports/${ids[1]}`);
+  assert.deepEqual([bad.status, bad.files.map((f) => f.state), await credits(people[1])], ["failed", ["ok", "failed"], { available: 1, held: 0 }]);
+  const mixed = await people[2]("GET", `/reports/${ids[2]}`);
+  assert.deepEqual([mixed.status, mixed.error?.code, await credits(people[2])], ["failed", "DIFFERENT_BANKS", { available: 1, held: 0 }]);
+  const locked = await people[3]("GET", `/reports/${ids[3]}`);
+  assert.deepEqual([locked.status, locked.files.map((f) => f.state), locked.message], ["needs_password", ["ok", "needs_password"], "Password needed: locked.xlsx"]);
+  await people[3]("POST", `/reports/${ids[3]}/password`, { fileId: locked.files[1].id, password: "pässword 1" });
+  await work();
+  assert.equal((await people[3]("GET", `/reports/${ids[3]}`)).status, "ready");
 });

@@ -1,9 +1,9 @@
 # Worker
 
-Takes one waiting statement at a time, reads it with the `Analyser` core, stores its report, and deletes old files. Only branch1 edits this folder. It has no public address: it asks Supabase for work.
+Takes one waiting report at a time, reads its 1 to 6 files with the `Analyser` core, stores the report, and deletes old files. Only branch1 edits this folder. It has no public address: it asks Supabase for work.
 
 - The core is never copied here. `ANALYSER_COMMIT` says which version of `Analyser` to use.
-- Each file is opened in a process of its own, with a time limit and without our keys.
+- Each report is made in a process of its own, with a time limit and without our keys.
 - Run, with `Analyser`'s Python: `python -m cloud_worker` in this folder.
 - Test: `../../Analyser/.venv/Scripts/python -m pytest tests` here. Needs Node for one test. No account or real file needed.
 

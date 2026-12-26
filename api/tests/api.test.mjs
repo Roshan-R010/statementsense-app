@@ -27,7 +27,7 @@ async function supabase(url, { method, headers, body }) {
     const args = Object.entries(JSON.parse(body));
     const sql = `select ${pathname.split("/").pop()}(${args.map(([k], i) => `${k} => $${i + 1}`).join(", ")}) as r`;
     try {
-      const { r } = (await pool.query(sql, args.map(([, v]) => v))).rows[0];
+      const { r } = (await pool.query(sql, args.map(([k, v]) => (k === "p_files" ? JSON.stringify(v) : v)))).rows[0];
       return r === null || r === "" ? new Response(null, { status: 204 }) : json(r);
     } catch (e) { return json({ message: e.message, details: e.detail ?? null, code: e.code }, 400); }
   }
@@ -77,10 +77,10 @@ async function call(method, path, body, authorization) {
   return { status: r.status, headers: r.headers, body: text ? JSON.parse(text) : null };
 }
 async function upload(p, size = 5000) {
-  const started = await p.call("POST", "/statements", { fileName: "october.pdf", sizeBytes: size, workspaceId: p.workspace, requestKey: randomUUID() });
+  const started = await p.call("POST", "/reports", { files: [{ fileName: "october.pdf", sizeBytes: size }], workspaceId: p.workspace, requestKey: randomUUID() });
   assert.equal(started.status, 200);
-  stored.set(new URL(started.body.uploadUrl).pathname.split("/files/")[1], size);
-  return started.body.statement.id;
+  stored.set(new URL(started.body.uploadUrls[0]).pathname.split("/files/")[1], size);
+  return started.body.report.id;
 }
 const set = (id, status, more = "") => pool.query(`update statements set status = $2${more} where id = $1`, [id, status]);
 
@@ -113,22 +113,23 @@ test("workspaces: add, rename, delete, and bad names", async () => {
 
 test("upload: the file must really be there, and is queued once", async () => {
   const p = await person();
-  const started = (await p.call("POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID() })).body;
-  assert.deepEqual([started.statement.status, started.statement.workspaceName], ["uploading", "Workspace 1"]);
-  assert.match(started.uploadUrl, /^https:\/\/project\.example\/storage\/v1\/object\/upload\/sign\/files\/.+\.pdf\?token=t$/);
-  const done = () => p.call("POST", `/statements/${started.statement.id}/uploaded`);
+  const started = (await p.call("POST", "/reports", { files: [{ fileName: "a.pdf", sizeBytes: 9 }], workspaceId: null, requestKey: randomUUID() })).body;
+  assert.deepEqual([started.report.status, started.report.workspaceName], ["uploading", "Workspace 1"]);
+  assert.match(started.uploadUrls[0], /^https:\/\/project\.example\/storage\/v1\/object\/upload\/sign\/files\/.+\.pdf\?token=t$/);
+  const done = () => p.call("POST", `/reports/${started.report.id}/uploaded`);
   assert.equal((await done()).body.code, "INVALID_INPUT");
-  const path = new URL(started.uploadUrl).pathname.split("/files/")[1];
+  const path = new URL(started.uploadUrls[0]).pathname.split("/files/")[1];
+  assert.equal((await done()).body.message, "a.pdf has not arrived. Upload it again.");
   stored.set(path, 21 * 1024 * 1024);
   assert.equal((await done()).body.code, "FILE_TOO_LARGE");
   stored.set(path, 9);
   assert.equal((await done()).body.status, "queued");
   assert.equal((await done()).body.status, "queued");
-  assert.equal((await pool.query("select 1 from jobs where statement_id = $1", [started.statement.id])).rowCount, 1);
-  const refused = async (b) => (await p.call("POST", "/statements", { requestKey: randomUUID(), ...b })).body.code;
+  assert.equal((await pool.query("select 1 from jobs where statement_id = $1", [started.report.id])).rowCount, 1);
+  const refused = async (b) => (await p.call("POST", "/reports", { requestKey: randomUUID(), files: [b] })).body.code;
   await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', 1, $2)", [p.id, `test:${p.id}`]);
   assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 9 }), "REPORT_IN_PROGRESS");
-  await pool.query("update statements set status = 'failed' where id = $1", [started.statement.id]);
+  await pool.query("update statements set status = 'failed' where id = $1", [started.report.id]);
   assert.equal(await refused({ fileName: "a.csv", sizeBytes: 9 }), "FILE_TYPE_NOT_SUPPORTED");
   assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 21 * 1024 * 1024 }), "FILE_TOO_LARGE");
   assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 1.5 }), "INVALID_INPUT");
@@ -137,17 +138,19 @@ test("upload: the file must really be there, and is queued once", async () => {
 test("a password is sealed: only the worker's key opens it", async () => {
   const p = await person();
   const id = await upload(p);
-  assert.equal((await p.call("POST", `/statements/${id}/password`, { password: "x" })).body.code, "INVALID_INPUT");
+  assert.equal((await p.call("POST", `/reports/${id}/password`, { fileId: randomUUID(), password: "x" })).body.code, "INVALID_INPUT");
+  const fileId = (await p.call("GET", `/reports/${id}`)).body.files[0].id;
+  await pool.query("update statement_files set state = 'wrong_password' where id = $1", [fileId]);
   await set(id, "needs_password", ", error_code = 'WRONG_PASSWORD'");
-  const before = (await p.call("GET", `/statements/${id}`)).body;
+  const before = (await p.call("GET", `/reports/${id}`)).body;
   assert.deepEqual([before.error.code, before.error.retryable], ["WRONG_PASSWORD", true]);
-  const r = await p.call("POST", `/statements/${id}/password`, { password: "pässword 1" });
+  const r = await p.call("POST", `/reports/${id}/password`, { fileId, password: "pässword 1" });
   assert.deepEqual([r.body.status, r.body.error], ["queued", null]);
-  const { sealed } = (await pool.query("select sealed from sealed_passwords where statement_id = $1", [id])).rows[0];
+  const { sealed } = (await pool.query("select sealed from sealed_passwords where file_id = $1", [fileId])).rows[0];
   assert.equal(privateDecrypt({ key: keys.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(sealed, "base64")).toString(), "pässword 1");
 });
 
-const finished = { status: "ready_check", bank: "HDFC Bank", holder: "Asha / Traders", accountEnd: "4821", entryCount: 3, moneyIn: 500, moneyOut: 200,
+const finished = { status: "ready_check", bank: "HDFC Bank", holder: "Asha / Traders", accountEnds: ["4821"], entryCount: 3, moneyIn: 500, moneyOut: 200,
   months: [], problem: null, message: "ok", report: { title: "Asha / Traders", overview: {}, cashflow: [], loansAndReturns: {}, parties: {}, checks: [] } };
 async function finish(id) {
   const job = (await pool.query("update jobs set status = 'running', attempts = 1 where statement_id = $1 returning id", [id])).rows[0].id;
@@ -156,23 +159,23 @@ async function finish(id) {
 test("a report: made with the statement, charged, shown, downloaded, removed", async () => {
   const p = await person();
   const id = await upload(p);
-  assert.equal((await p.call("GET", `/statements/${id}/report`)).body.code, "NOT_FOUND");
-  await p.call("POST", `/statements/${id}/uploaded`);
+  assert.equal((await p.call("GET", `/reports/${id}/page`)).body.code, "NOT_FOUND");
+  await p.call("POST", `/reports/${id}/uploaded`);
   assert.deepEqual((await p.call("GET", "/account")).body.credits, { available: 0, held: 1 });
-  const second = await p.call("POST", "/statements", { fileName: "b.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID() });
+  const second = await p.call("POST", "/reports", { files: [{ fileName: "b.pdf", sizeBytes: 9 }], workspaceId: null, requestKey: randomUUID() });
   assert.deepEqual([second.status, second.body.code], [409, "REPORT_IN_PROGRESS"]);
   await finish(id);
-  const third = await p.call("POST", "/statements", { fileName: "b.pdf", sizeBytes: 9, requestKey: randomUUID() });
+  const third = await p.call("POST", "/reports", { files: [{ fileName: "b.pdf", sizeBytes: 9 }], requestKey: randomUUID() });
   assert.deepEqual([third.status, third.body.code], [402, "INSUFFICIENT_CREDITS"]);
-  const report = (await p.call("GET", `/statements/${id}/report`)).body;
-  assert.deepEqual([report.title, report.statement.status, report.statement.error, report.statement.workspaceName], ["Asha / Traders", "ready_check", null, "Loans"]);
-  assert.match((await p.call("GET", `/statements/${id}/report/file`)).body.url, /\?token=t&download=Asha%20_%20Traders%20report\.pdf$/);
+  const report = (await p.call("GET", `/reports/${id}/page`)).body;
+  assert.deepEqual([report.title, report.report.status, report.report.error, report.report.workspaceName], ["Asha / Traders", "ready_check", null, "Loans"]);
+  assert.match((await p.call("GET", `/reports/${id}/pdf`)).body.url, /\?token=t&download=Asha%20_%20Traders%20report\.pdf$/);
   assert.deepEqual((await p.call("GET", "/account")).body.credits, { available: 0, held: 0 });
   assert.deepEqual((await p.call("GET", "/credits")).body.items.map((t) => t.type).sort(), ["charge", "grant", "hold"]);
   await pool.query("update statements set report_removed_at = now() where id = $1", [id]);
-  assert.equal((await p.call("GET", `/statements/${id}`)).body.status, "removed");
-  assert.equal((await p.call("GET", `/statements/${id}/report/file`)).body.code, "NOT_FOUND");
-  assert.equal((await p.call("DELETE", `/statements/${id}`)).status, 204);
+  assert.equal((await p.call("GET", `/reports/${id}`)).body.status, "removed");
+  assert.equal((await p.call("GET", `/reports/${id}/pdf`)).body.code, "NOT_FOUND");
+  assert.equal((await p.call("DELETE", `/reports/${id}`)).status, 204);
 });
 
 test("buying credits: Rs 50 each, added once, only when Razorpay says paid", async () => {
@@ -213,39 +216,39 @@ test("retry only what can work", async () => {
   const p = await person();
   const id = await upload(p);
   await set(id, "failed", ", error_code = 'FORMAT_NOT_SUPPORTED'");
-  assert.equal((await p.call("POST", `/statements/${id}/retry`)).body.code, "INVALID_INPUT");
+  assert.equal((await p.call("POST", `/reports/${id}/retry`)).body.code, "INVALID_INPUT");
   await set(id, "failed", ", error_code = 'SERVICE_UNAVAILABLE'");
-  assert.equal((await p.call("POST", `/statements/${id}/retry`)).body.status, "queued");
+  assert.equal((await p.call("POST", `/reports/${id}/retry`)).body.status, "queued");
 });
 
 test("long lists come in pages, each item once", async () => {
   const p = await person();
-  await pool.query("insert into statements (workspace_id, file_name, size_bytes) select $1, 'f.pdf', 1 from generate_series(1, 120)", [p.workspace]);
+  await pool.query("insert into statements (workspace_id) select $1 from generate_series(1, 120)", [p.workspace]);
   const seen = [];
   let next = "";
   do {
-    const { body } = await p.call("GET", `/workspaces/${p.workspace}/statements?cursor=${next}`);
+    const { body } = await p.call("GET", `/workspaces/${p.workspace}/reports?cursor=${next}`);
     seen.push(...body.items.map((s) => s.id)); next = body.nextCursor;
   } while (next);
   assert.deepEqual([seen.length, new Set(seen).size], [120, 120]);
-  assert.equal((await p.call("GET", `/workspaces/${p.workspace}/statements?cursor=abc`)).body.code, "INVALID_INPUT");
+  assert.equal((await p.call("GET", `/workspaces/${p.workspace}/reports?cursor=abc`)).body.code, "INVALID_INPUT");
 });
 
 test("user B gets NOT_FOUND for everything user A owns", async () => {
   const [a, b] = [await person(), await person()];
   const s = await upload(a);
-  await a.call("POST", `/statements/${s}/uploaded`);
+  await a.call("POST", `/reports/${s}/uploaded`);
   await finish(s);
   const w = a.workspace;
   for (const [method, path, body] of [
-    ["GET", `/workspaces/${w}`], ["PATCH", `/workspaces/${w}`, { name: "mine" }], ["DELETE", `/workspaces/${w}`], ["GET", `/workspaces/${w}/statements`],
-    ["POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: w, requestKey: randomUUID() }], ["GET", `/statements/${s}`],
-    ["POST", `/statements/${s}/uploaded`], ["POST", `/statements/${s}/password`, { password: "x" }], ["POST", `/statements/${s}/retry`],
-    ["DELETE", `/statements/${s}`], ["GET", `/statements/${s}/report`], ["GET", `/statements/${s}/report/file`], ["GET", "/statements/not-an-id"]]) {
+    ["GET", `/workspaces/${w}`], ["PATCH", `/workspaces/${w}`, { name: "mine" }], ["DELETE", `/workspaces/${w}`], ["GET", `/workspaces/${w}/reports`],
+    ["POST", "/reports", { files: [{ fileName: "a.pdf", sizeBytes: 9 }], workspaceId: w, requestKey: randomUUID() }], ["GET", `/reports/${s}`],
+    ["POST", `/reports/${s}/uploaded`], ["POST", `/reports/${s}/password`, { fileId: randomUUID(), password: "x" }], ["POST", `/reports/${s}/retry`],
+    ["DELETE", `/reports/${s}`], ["GET", `/reports/${s}/page`], ["GET", `/reports/${s}/pdf`], ["GET", "/reports/not-an-id"]]) {
     const got = await b.call(method, path, body);
     assert.deepEqual([got.status, got.body?.code], [404, "NOT_FOUND"], `${method} ${path}`);
   }
-  assert.equal((await a.call("GET", `/statements/${s}`)).body.status, "ready_check", "and nothing of A's changed");
+  assert.equal((await a.call("GET", `/reports/${s}`)).body.status, "ready_check", "and nothing of A's changed");
 });
 
 test("when Supabase is down the message is safe", async () => {
@@ -285,13 +288,13 @@ test("cheating on payments", async () => {
 
 test("the same upload click ten times, through the API", async () => {
   const p = await person();
-  const send = { fileName: "a.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID() };
-  const got = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", "/statements", send)));
-  assert.deepEqual([...new Set(got.map((g) => g.body.statement.id))].length, 1);
-  const { statement, uploadUrl } = got[0].body;
+  const send = { files: [{ fileName: "a.pdf", sizeBytes: 9 }], workspaceId: null, requestKey: randomUUID() };
+  const got = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", "/reports", send)));
+  assert.deepEqual([...new Set(got.map((g) => g.body.report.id))].length, 1);
+  const { report: statement, uploadUrls: [uploadUrl] } = got[0].body;
   stored.set(new URL(uploadUrl).pathname.split("/files/")[1], 9);
-  assert.equal((await p.call("POST", "/statements", send)).body.uploadUrl, null, "already there");
-  const told = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", `/statements/${statement.id}/uploaded`)));
+  assert.equal((await p.call("POST", "/reports", send)).body.uploadUrls[0], null, "already there");
+  const told = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", `/reports/${statement.id}/uploaded`)));
   assert.ok(told.every((t) => t.body.status === "queued"));
   assert.deepEqual((await p.call("GET", "/account")).body.credits, { available: 0, held: 1 });
 });
@@ -302,12 +305,12 @@ test("strange input is refused, and never reaches the database as commands", asy
   for (const bad of ["a\u0000b", "a\nb", "\ud800", null, {}, ["x"], 5, true]) assert.equal((await name(bad)).body.code, "INVALID_INPUT", JSON.stringify(bad));
   const evil = "'); drop table workspaces; --";
   for (const fine of [evil, "<script>alert(1)</script>", "கடன் ऋण 💰"]) assert.equal((await name(fine)).body.name, fine);
-  const start = (more) => p.call("POST", "/statements", { fileName: "a.pdf", sizeBytes: 9, workspaceId: null, requestKey: randomUUID(), ...more });
+  const start = (more) => p.call("POST", "/reports", { workspaceId: null, requestKey: randomUUID(), files: [{ fileName: "a.pdf", sizeBytes: 9, ...more }], ...more });
   for (const bad of [{ fileName: "a\u0000.pdf" }, { fileName: `${"a".repeat(260)}.pdf` }, { sizeBytes: -1 }, { sizeBytes: 0 }, { sizeBytes: "9" }, { sizeBytes: 1e999 },
-    { requestKey: undefined }, { requestKey: "short" }, { requestKey: "a' or 1=1 --" }]) assert.equal((await start(bad)).body.code, "INVALID_INPUT", JSON.stringify(bad));
+    { files: [] }, { files: "a.pdf" }, { files: [null] }, { files: Array(7).fill({ fileName: "a.pdf", sizeBytes: 9 }) }, { requestKey: undefined }, { requestKey: "short" }, { requestKey: "a' or 1=1 --" }]) assert.equal((await start(bad)).body.code, "INVALID_INPUT", JSON.stringify(bad));
   for (const bad of ["x", 5, {}, "' or 1=1"]) assert.equal((await start({ workspaceId: bad })).body.code, "NOT_FOUND");
-  const { uploadUrl, statement } = (await start({ fileName: "../../../other/person.pdf" })).body;
-  assert.match(new URL(uploadUrl).pathname, new RegExp(`/files/${p.id}/statements/${statement.id}\\.pdf$`), "the file's name never decides where it is stored");
+  const { uploadUrls: [uploadUrl], report: statement } = (await start({ fileName: "../../../other/person.pdf" })).body;
+  assert.match(new URL(uploadUrl).pathname, new RegExp(`/files/${p.id}/statements/${statement.id}-1\\.pdf$`), "the file's name never decides where it is stored");
   assert.equal((await start({ fileName: "bill.pdf.exe" })).body.code, "FILE_TYPE_NOT_SUPPORTED");
   assert.equal((await p.call("POST", "/workspaces", JSON.stringify({ name: "x", more: "y".repeat(30_000) }))).status, 400);
   assert.equal((await p.call("GET", "/nothing")).status, 404);

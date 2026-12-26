@@ -1,4 +1,4 @@
-"""The worker: takes one waiting statement at a time, reads it, stores its report, and deletes old files.
+"""The worker: takes one waiting report at a time, reads its files, stores it, and deletes old files.
 
 It has no public address: it asks Supabase for work. Settings are in README.md.
 """
@@ -64,7 +64,7 @@ class Worker:
                 return True
             path = None
             if result["status"].startswith("ready"):
-                path = result["reportPath"] = f"{job['user']}/reports/{job['statement']}-{job['attempt']}.pdf"
+                path = result["reportPath"] = f"{job['user']}/reports/{job['report']}-{job['attempt']}.pdf"
                 self.store.upload(path, folder / "report.pdf")
             if not self.store.run("finish_job", **me, p_result=result) and path:
                 self.store.delete([path])  # deleted while we were reading
@@ -72,18 +72,21 @@ class Worker:
         return True
 
     def read(self, job: dict, me: dict, folder: Path) -> dict | None:
-        name = "statement" + Path(job["path"]).suffix
-        self.store.download(job["path"], folder / name)
+        files = []
+        for i, f in enumerate(job["files"]):
+            path = f"{i}{Path(f['path']).suffix}"
+            self.store.download(f["path"], folder / path)
+            files.append({"id": f["id"], "path": path, "name": f["fileName"], "password": self.open_password(f["sealed"])})
         env = {k: v for k, v in os.environ.items() if not k.startswith(KEPT_FROM_CHILD)}
         env["PYTHONPATH"] = os.pathsep.join([str(self.analyser), str(Path(__file__).parents[1])])
         env["PYTHONIOENCODING"] = "utf-8"
         if job["aiPaiseToday"] >= self.ai_rupees_a_day * 100:
             env.pop("ANTHROPIC_API_KEY", None)
         # Its output is thrown away: an error text can hold customer data
-        child = subprocess.Popen([*self.command, str(folder), name], cwd=folder, env=env, stdin=subprocess.PIPE,
+        child = subprocess.Popen([*self.command, str(folder)], cwd=folder, env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=os.name == "posix")
         try:
-            child.stdin.write(self.open_password(job["sealed"]).encode())
+            child.stdin.write(json.dumps(files).encode())
             child.stdin.close()
             return self.wait(child, me, folder)
         finally:
