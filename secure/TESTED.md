@@ -4,14 +4,17 @@ Last full run: 26 December 2026, on Roshan's laptop. **Nothing is online yet**, 
 Add a line here for every new risk we think of, also when it is not solved yet.
 
 - **PASS**: an automatic test tries it every time.
-- **LIVE**: also tried on the real Supabase database, then undone.
+- **LIVE**: also tried on the real Supabase, with invented people, and removed afterwards (`secure/tests/live.mjs`, 26 December).
 - **OPEN**: not solved or not tested yet.
 
 ## One person seeing another person's things
 
 | What we tried | What happens | |
 |---|---|---|
-| B opens, renames, deletes, uploads to or downloads A's workspace, report or payment | "We could not find that" | PASS |
+| B opens, renames, deletes, uploads to or downloads A's workspace or report | "We could not find that" | PASS, LIVE |
+| B opens A's payment | "We could not find that" | PASS |
+| B, signed in, asks the storage for A's report file directly | Refused | LIVE |
+| Using a sign-in after its account was deleted | Refused, and the report's row is gone | LIVE |
 | No sign-in, or a made-up one | Refused | PASS |
 | Reading our tables straight from the browser, signed in or not | Refused | PASS, LIVE |
 | Giving yourself credits, or marking a payment paid, straight in the database | Refused | PASS, LIVE |
@@ -34,11 +37,12 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 
 | What we tried | What happens | |
 |---|---|---|
-| 1 to 6 files of one bank | One report, 1 credit | PASS |
+| 1 to 6 files of one bank | One report, 1 credit | PASS, LIVE (2 files) |
 | 0 or 7 files, or one of a wrong type | Refused before anything is uploaded | PASS |
 | One of the files cannot be read | No report, credit back, all files deleted | PASS |
 | Files of two different banks | No report, credit back, and it says why | PASS |
 | One bank we could not name next to a known one | Allowed: we cannot be sure they differ | PASS |
+| Statements that add up alone but do not join, or any other failed check | The website says "check by hand", never "ready", just as the PDF does | PASS, LIVE |
 | The same statement twice | Its entries are counted once | PASS |
 | One locked file among open ones, or two with different passwords | Asks only for those, keeps the ones that worked | PASS |
 | Giving a password for another person's file | Refused | PASS |
@@ -64,7 +68,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | What we tried | What happens | |
 |---|---|---|
 | Over 20 MB, 0 bytes, `.csv`, `bill.pdf.exe` | Refused | PASS |
-| Saying 9 bytes but sending 21 MB | Refused when it arrives. Supabase also refuses over 20 MB | PASS |
+| Saying 9 bytes but sending 21 MB | Refused when it arrives. Supabase also refuses over 20 MB | PASS, LIVE |
 | Random bytes, an empty PDF, half a PDF, a web page named `.pdf` | "Could not be read", credit back, next person is served | PASS |
 | A small Excel file that opens to 400 MB | Refused, credit back | PASS |
 | Web code inside a statement (customer or party name) | Shown as plain text, nothing is run or fetched | PASS |
@@ -76,7 +80,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 
 | What we checked | Result | |
 |---|---|---|
-| Uploaded file is deleted after the report, or after 24 hours | Yes | PASS |
+| Uploaded file is deleted after the report, or after 24 hours | Yes | PASS, LIVE (after the report) |
 | Report PDF and its numbers are deleted after 30 days | Yes | PASS |
 | Files sent with an old link, known to no statement | Deleted within about 15 minutes | PASS |
 | The program that opens strangers' files does not get our keys | Yes | PASS |
@@ -113,4 +117,10 @@ npm --prefix db test
 npm --prefix api test
 node --test --test-timeout=110000 secure/tests/full.test.mjs   # everything together, about 90 seconds
 cd worker && ../../Analyser/.venv/Scripts/python -m pytest tests
+```
+
+On the real Supabase, about 1 minute. It needs `SUPABASE_SECRET_KEY` in `.env`, and it refuses to run once the project has real reports:
+
+```bash
+node secure/tests/live.mjs
 ```

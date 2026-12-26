@@ -9,7 +9,7 @@ export type ReportStatus =
   | "building_report" // "Building summary"
   | "needs_password"
   | "ready"
-  | "ready_check" // ready, with entries to check by hand. Never call this suspicious
+  | "ready_check" // ready, with something to check by hand. Never call this suspicious
   | "ready_suspicious" // ready, but the statement's own numbers do not add up
   | "failed" // see error. The credit was returned
   | "removed"; // the report passed its 30 days
@@ -81,7 +81,7 @@ export interface Month {
 
 export interface Problem {
   kind: "check" | "suspicious"; // "check" is never called suspicious
-  entries: number; // how many do not add up. 0: only a total or the opening balance differs
+  entries: number; // how many do not add up. 0: a total, the opening balance, or where two statements join
   checked: number;
   short: string; // "19 Nov is off by ₹590. Check it by hand."
   long: string; // "1 of 857 entries does not add up: page 3, 19 Nov, gap of ₹590."
