@@ -69,6 +69,40 @@ def test_several_statements_in_one_report():
     assert r["report"]["overview"]["openingBalance"] is None, "two accounts have no one opening balance"
 
 
+def later(first_balance):
+    """The same account's next statement, which adds up by itself and starts at 1,400.50 or somewhere else."""
+    b = D(first_balance)
+    st = Statement(bank="Sample Bank", account_holder="SAMPLE TRADERS", account_no="000011114821", opening_balance=b,
+                   period_from=date(2027, 1, 1), period_to=date(2027, 1, 31), page_count=1, transactions=[
+                       Transaction(date(2027, 1, 5), "NEFT SAMPLE PARTY", credit=D(100), debit=D(0), balance=b + 100, page_no=1)])
+    return LoadedStatement(st, verify(st), "jan.pdf")
+
+
+def test_statements_that_do_not_join_are_not_called_ready():
+    def both(x):
+        two = [loaded("1500", "1300", "1400.50"), x]
+        report = analyse(two)
+        r = ready([service.FileOutcome(service.OK, "", "", ls) for ls in two], report)
+        assert (r["status"] == "ready") == report.all_checks_ok == (r["problem"] is None), "the website and the PDF say the same"
+        return r
+    assert both(later("1400.50"))["status"] == "ready"
+    r = both(later("1650.50"))
+    p = r["problem"]
+    assert (r["status"], p["kind"], p["entries"], p["places"]) == ("ready_check", "check", 0, [])
+    assert p["short"] == "The statements do not join up. Check them by hand."
+    assert p["long"] == "Account ending 4821: 5 Jan prints a balance of ₹1,751, but the entries before it lead to ₹1,501."
+    assert "suspicious" not in str(r).lower()
+
+
+def test_any_other_failed_check_is_shown_too():
+    ls = loaded("1500", "1300", "1400.50")
+    report = analyse([ls])
+    report.checks[-1].ok, report.checks[-1].detail = False, "a vs b"
+    r = ready([service.FileOutcome(service.OK, "", "", ls)], report)
+    assert (r["status"], r["problem"]["short"]) == ("ready_check", "Some totals do not match. Check them by hand.")
+    assert r["problem"]["long"] == f"{report.checks[-1].name}: a vs b."
+
+
 def test_the_same_statement_twice_is_counted_once():
     a, b = loaded("1500", "1300", "1400.50"), loaded("1500", "1300", "1400.50")
     r = ready([service.FileOutcome(service.OK, "", "", x) for x in (a, b)], analyse([a, b]))
