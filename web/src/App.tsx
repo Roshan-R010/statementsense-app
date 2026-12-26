@@ -35,8 +35,19 @@ export function App() {
   const [path, setPath] = useState(normalisePath(window.location.pathname))
   const [workspaceList, setWorkspaceList] = useState<Workspace[]>(sampleWorkspaces)
   const [localReports, setLocalReports] = useState<Report[]>([])
-  const [dialog, setDialog] = useState(false)
+  const [dialog, setDialog] = useState(normalisePath(window.location.pathname) === '/workspaces' && new URLSearchParams(window.location.search).get('new') === '1')
   useEffect(() => { const onPop = () => setPath(normalisePath(window.location.pathname)); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
+  useEffect(() => {
+    if (!dialog) return
+    const onEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeDialog() }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [dialog])
+
+  function closeDialog() {
+    setDialog(false)
+    if (new URLSearchParams(window.location.search).get('new') === '1') window.history.replaceState({}, '', window.location.pathname)
+  }
 
   function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); window.scrollTo(0, 0) }
   const allWorkspaces = workspaceList
@@ -47,7 +58,7 @@ export function App() {
   function createWorkspace(name: string) {
     const now = new Date().toISOString()
     const workspace: Workspace = { id: `sample_${Date.now()}`, name: name.trim(), reportCount: 0, processing: false, needsPassword: false, createdAt: now, lastOpenedAt: now }
-    setWorkspaceList(previous => [...previous, workspace]); setDialog(false); navigate(`/workspaces/${workspace.id}`)
+    setWorkspaceList(previous => [...previous, workspace]); closeDialog(); navigate(`/workspaces/${workspace.id}`)
     return workspace.id
   }
   function generate(files: File[], selectedId: string | null) {
@@ -89,6 +100,6 @@ export function App() {
         : AdditionalPage ? <AdditionalPage/>
         : <section className="placeholder-screen"><div className="eyebrow">STATEMENTSENSE</div><h1>{featureName[0]?.toUpperCase() + featureName.slice(1)}</h1><p>Coming soon</p><button className="outline-button" onClick={() => navigate('/')}>Back to new analysis</button></section>}
     </main>
-    {dialog && <div className="dialog-backdrop" onClick={() => setDialog(false)}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={event => event.stopPropagation()}><button className="dialog-close icon-button" aria-label="Close" onClick={() => setDialog(false)}><Icon name="close"/></button><div className="eyebrow">STAY ORGANISED</div><h2 id="dialog-title">Create a workspace</h2><p>Group reports for one customer or purpose.</p><form onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('name') || '').trim(); if (name) createWorkspace(name) }}><label htmlFor="workspace-name">Workspace name</label><input id="workspace-name" name="name" maxLength={60} required placeholder="e.g. Personal finances" autoFocus/><div className="dialog-actions"><button type="button" className="outline-button" onClick={() => setDialog(false)}>Cancel</button><button type="submit" className="primary-button">Create workspace</button></div></form></div></div>}
+    {dialog && <div className="dialog-backdrop" onClick={closeDialog}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={event => event.stopPropagation()}><button className="dialog-close icon-button" aria-label="Close" onClick={closeDialog}><Icon name="close"/></button><h2 id="dialog-title">New workspace</h2><form onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('name') || '').trim(); if (name) createWorkspace(name) }}><label htmlFor="workspace-name">Workspace name</label><input id="workspace-name" name="name" maxLength={60} required placeholder="Personal finances" autoFocus/><div className="dialog-actions"><button type="button" className="outline-button" onClick={closeDialog}>Cancel</button><button type="submit" className="primary-button">Create workspace</button></div></form></div></div>}
   </div>
 }

@@ -206,6 +206,63 @@
 .workspace-index .card-menu button { padding: 6px 8px; background: transparent; text-align: left; }
 .workspace-index .card-menu button:hover { background: #e8f3fb; }
 
+.workspace-list-open .dialog-backdrop {
+  z-index: 20;
+  background: #26334866;
+}
+.workspace-list-open .dialog {
+  width: min(100%, 378px);
+  padding: 19px 20px 20px;
+  border: 1px solid #c8dded;
+  border-radius: 17px;
+  background: #eaf5ff;
+  box-shadow: 0 24px 46px #14263b3d;
+}
+.workspace-list-open .dialog-close {
+  top: 17px;
+  right: 17px;
+  color: #40546b;
+}
+.workspace-list-open .dialog-close svg { width: 14px; height: 14px; }
+.workspace-list-open .dialog h2 {
+  margin: 0 0 14px;
+  color: #122139;
+  font: 800 18px/25px Manrope, sans-serif;
+  letter-spacing: -.04em;
+}
+.workspace-list-open .dialog label {
+  margin-bottom: 6px;
+  color: #18283d;
+  font-size: 11px;
+  font-weight: 700;
+}
+.workspace-list-open .dialog input {
+  height: 38px;
+  padding: 0 13px;
+  border: 1px solid #c7ddee;
+  border-radius: 10px;
+  background: #f4f9fd;
+  color: #17283d;
+  font-size: 12px;
+}
+.workspace-list-open .dialog input::placeholder { color: #687d93; opacity: 1; }
+.workspace-list-open .dialog-actions { gap: 9px; margin-top: 17px; }
+.workspace-list-open .dialog-actions button { height: 37px; padding: 0 15px; font-size: 11px; }
+.workspace-list-open .dialog-actions .outline-button {
+  border: 1px solid #c9dded;
+  border-radius: 9px;
+  background: #eaf5ff;
+  box-shadow: none;
+  color: #17283d;
+}
+.workspace-list-open .dialog-actions .primary-button {
+  border: 1px solid #00815c;
+  border-radius: 9px;
+  background: #00815c;
+  box-shadow: 0 2px 4px #075b4320;
+}
+.workspace-list-open .dialog-actions .primary-button:hover { background: #006f50; }
+
 @media (max-width: 850px) {
   .workspace-index .workspace-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

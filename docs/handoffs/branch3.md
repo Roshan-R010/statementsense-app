@@ -20,3 +20,5 @@ DONE: Fixed the blank hosted preview by normalising trailing slashes in `App.tsx
 
 DONE: Matched the sample report overview (`rpt_suspicious`) to page 4 of the supplied design reference. Added the breadcrumb, report heading, warning, summary figures, chart, watch panel, and responsive styling in `web/`. The five report tabs and warning detail toggle work with `contracts/v2/` sample data. The other report states retain their existing layout. Browser checked the overview and interactions; the hosted preview opens this report directly. Download remains sample-only until the API is connected.
 
+DONE: Matched the New workspace dialog to the supplied modal reference, over the existing Workspaces list. The dialog opens from New workspace and from the hosted preview's `?new=1` route; Cancel, close, backdrop, Escape, and Create work in sample mode. `npm run build` passes. The managed preview relay timed out, so browser QA for this dialog remains unverified; the production Site deployment is the review preview.
+
