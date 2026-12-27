@@ -8,7 +8,6 @@ import UploadPage from './features/upload/page'
 import WorkspacesPage from './features/workspaces/page'
 import ReportPage from './features/report/page'
 import './workspace-index.css'
-import './report-reference.css'
 
 type FeaturePage = React.ComponentType
 const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/page.tsx', { eager: true })

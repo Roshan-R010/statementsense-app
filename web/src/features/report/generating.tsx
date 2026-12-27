@@ -26,7 +26,7 @@ export default function Generating({ report, onBack, onList }: { report: Report,
   const label = step?.label ?? 'Opening your report'
 
   return <section className="generating" aria-labelledby="generating-title">
-    <div className="report-reference-breadcrumb"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
+    <div className="page-crumbs"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
     <div className="generating-card">
       <div className="generating-head"><h1 id="generating-title">Generating your report</h1><span role="status">{label}</span></div>
       <Dots/>

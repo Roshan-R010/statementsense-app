@@ -24,3 +24,5 @@ DONE: Matched the New workspace dialog to the supplied modal reference, over the
 
 DONE: Enlarged the Sample Traders report overview after feedback that it appeared zoomed out on multiple computers. Report text, navigation, actions, figures, and chart labels are larger, with a two-row metric layout on narrower screens. The rest of the Workspaces list and dialog retain their styling. The managed browser preview relay timed out; production build and branch ownership checks passed, and the hosted report preview was updated.
 
+
+DONE: The report page is rebuilt from the design "Page 3 · Report" of 27 December 2026: Summary, Cashflow, Returns, Recurring, Loans, Parties, Unknown entries, Cheques and Charts, each with its own address (`?section=loans`). The old page is gone. It needs `details` in `contracts/v2/` from branch1: merge that first. Reports made before that show what they have.
