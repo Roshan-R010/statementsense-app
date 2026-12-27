@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { HAS_REPORT, WORKING, type Report } from '../../../../contracts/v2/types'
 import { backend, problemOf, useLoaded } from '../../backend'
 import Generating from './generating'
-import ReportOverviewReference from './reference-overview'
+import ReportView from './view'
 
 type Props = { report: Report, onChanged: () => void, onAgain: () => void, onBack: () => void, onList: () => void }
 export default function ReportPage({ report, onChanged, onAgain, onBack, onList }: Props) {
@@ -13,7 +13,7 @@ export default function ReportPage({ report, onChanged, onAgain, onBack, onList 
   const working = WORKING.includes(report.status)
   const watched = useRef(false) // the person saw it being made: the animation stays until the report opens
   if (working) watched.current = true
-  if (ready && page.value) return <ReportOverviewReference page={page.value} onBack={onBack} onList={onList}/>
+  if (ready && page.value) return <ReportView page={page.value} onBack={onBack} onList={onList}/>
   if (working || (ready && watched.current && !page.error)) return <Generating report={report} onBack={onBack} onList={onList}/>
 
   async function send(work: () => Promise<unknown>) {
@@ -26,7 +26,7 @@ export default function ReportPage({ report, onChanged, onAgain, onBack, onList 
   const locked = report.files.find(file => file.state === 'wrong_password') ?? report.files.find(file => file.state === 'needs_password')
   const stopped = report.files.length > 1 ? report.files.find(file => file.state === 'failed') : undefined
   const newLayout = error?.code === 'FORMAT_NOT_SUPPORTED'
-  return <section className="generating"><div className="report-reference-breadcrumb"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
+  return <section className="generating"><div className="page-crumbs"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
     {ready ? page.error ? <div className="generating-card report-note" role="alert"><h1>We could not open this report</h1><p>{page.error.message}</p><div><button className="green-button" onClick={page.reload}>Try again</button></div></div> : <p className="loading-note" role="status">Opening your report…</p>
       : status === 'needs_password' && locked ? <form className="generating-card report-note" key={locked.id + locked.state} onSubmit={event => { event.preventDefault(); const password = String(new FormData(event.currentTarget).get('password') || ''); if (password) void send(() => backend.givePassword(report.id, locked.id, password)) }}>
         <h1>This statement has a password</h1><label htmlFor="file-password">Password for {locked.fileName}</label><input id="file-password" name="password" type="password" autoComplete="off" maxLength={128} required autoFocus/>

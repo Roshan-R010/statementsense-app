@@ -79,7 +79,7 @@ export default function Inside({ workspace, reports: loaded, onList, onAdd, onRe
   }
 
   return <section className="inside" aria-labelledby="inside-title">
-    <div className="report-reference-breadcrumb"><button onClick={onList}>Workspaces</button><span> / <b>{workspace.name}</b></span></div>
+    <div className="page-crumbs"><button onClick={onList}>Workspaces</button><span> / <b>{workspace.name}</b></span></div>
     <div className="inside-head"><h1 id="inside-title">{workspace.name}</h1><div className="inside-tools"><div className="inside-switch" role="group" aria-label="View"><button aria-pressed={!detailed} onClick={() => show(false)}>Simple</button><button aria-pressed={detailed} onClick={() => show(true)}>Detailed</button></div><button className="green-button" onClick={onAdd}>Add statement</button></div></div>
     {detailed && ready.length > 0 && <p className="inside-sum">{money(moneyIn)} came in across {accounts} {accounts === 1 ? 'account' : 'accounts'}.{toCheck > 0 && ` ${toCheck} ${toCheck === 1 ? 'report needs' : 'reports need'} checking.`}</p>}
     {!loaded ? <p className="loading-note" role="status">Loading your reports…</p> : reports.length === 0 ? <div className="inside-empty"><strong>No reports yet</strong><p>Add 1 to 6 statements from the same bank to make the first report.</p></div>

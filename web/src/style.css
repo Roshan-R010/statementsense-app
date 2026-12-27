@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap');
 
 :root{font-family:Inter,sans-serif;color:#101d31;background:#eaf5fc;font-synthesis:none;--screen:100vh}
 /* Everything is drawn at 90%, as if the browser were zoomed out one step. Phones keep the full size.
@@ -36,3 +36,8 @@
   .named-page .topbar { position: static; height: 60px; padding: 0 18px; }
   .intro h1 { font-size: 27px; }
 }
+/* Where you are: Workspaces / name */
+.page-crumbs { color: #0f172a; font-size: 14px; line-height: 20px; }
+.page-crumbs .current, .page-crumbs b { color: #0f172a; font-weight: 500; }
+.page-crumbs button { padding: 0; border: 0; background: transparent; color: #4b5f74; cursor: pointer; }
+.page-crumbs button:hover { text-decoration: underline; }
