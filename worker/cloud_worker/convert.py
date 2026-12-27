@@ -1,9 +1,8 @@
 """The read statements of one report -> what the website shows (contracts/v2/types.ts). Money becomes paise."""
 from __future__ import annotations
 
-import re
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from analyser import service
 from analyser.fmt import inr
@@ -11,37 +10,10 @@ from analyser.report.render import _bank_names
 from analyser.sections.parties import _side
 from analyser.sections.suspicion import check_pages, gap_amount, opening_differs, page_list
 
+from cloud_worker.details import day, details, flags, paise
+
 STATUS = {service.OK: "ready", service.CHECK: "ready_check", service.SUSPICIOUS: "ready_suspicious"}
 MOST = 50  # places and parties listed
-
-
-def paise(x: Decimal | None) -> int | None:
-    return None if x is None else int((x * 100).quantize(Decimal(1), ROUND_HALF_UP))
-
-
-def day(d: date) -> str:
-    return f"{d.day} {d:%b}"
-
-
-_N = r"(-?\d[\d,]*)"
-# Where the notes of the report say an amount. Dates, counts and party names also have numbers, so each place is named.
-_AMOUNTS = [re.compile(p) for p in (
-    rf"(?<=, ){_N}(?= in total)", rf"(?<=; lowest ){_N}(?= on )", rf"(?<=Most drawn: ){_N}(?= on )",
-    rf"(?<=add up to about ){_N}(?= a month)", rf"(?<=in \(){_N}(?= out of )", rf"(?<= out of ){_N}(?= in\) )",
-    rf"(?<=average balance ){_N}$", rf"(?<=\(in ){_N}(?=, out )", rf"(?<=, out ){_N}(?=\))", rf"(?<=% of money in \(){_N}(?=\)$)",
-    rf"(?<=by the bank for ){_N}(?= in and )", rf"(?<= in and ){_N}(?= out$)")]
-
-
-def plain(text: str) -> str:
-    """A note of the PDF in the website's words: "1 bounce(s) ..., 25,000 in total" -> "1 bounce ..., ₹25,000 in total"."""
-    text = text.replace("own cheque(s)", "own cheques")  # "1 of the borrower's own cheques"
-    text = re.sub(r"\b(\d+)( [^\d(]*?)\(s\)", lambda m: m[1] + m[2] + ("" if m[1] == "1" else "s"), text)
-    text = re.sub(r"\b(\d{4})-(\d\d)-(\d\d)\b", lambda m: f"{date(*map(int, m.groups())):%d %b %Y}".lstrip("0"), text)
-    for place in _AMOUNTS:
-        text = place.sub(lambda m: m[1].replace("-", "−₹") if m[1].startswith("-") else f"₹{m[1]}", text)
-    if text.startswith("Loan money received: "):
-        text = re.sub(rf" {_N}(?=; |$)", r" ₹\1", text)
-    return text
 
 
 def failed(outcome) -> str:
@@ -140,7 +112,7 @@ def ready(outcomes: list, report) -> dict:
             "moneyIn": paise(total.credit), "moneyOut": paise(total.debit), "net": paise(total.credit - total.debit),
             "averageBalance": paise(total.avg_balance), "openingBalance": paise(only.opening_balance) if only else None,
             "closingBalance": paise(only.transactions[-1].balance) if only and only.transactions else None,
-            "worthALook": [{"level": f.level, "text": plain(f.text)} for f in report.flags[repeats:]],
+            "worthALook": flags(report.flags[repeats:]),
         },
         "cashflow": [{**row, "averageBalance": paise(m.avg_balance), "entriesIn": int(m.cr_entries),
                       "entriesOut": int(m.dr_entries), "returns": m.returns or 0}
@@ -153,6 +125,7 @@ def ready(outcomes: list, report) -> dict:
         },
         "parties": parties,
         "checks": [{"name": c.name, "ok": c.ok, "detail": c.detail} for c in report.checks],
+        "details": details(loaded, report),
     }
     return {
         "status": status, "bank": bank,
