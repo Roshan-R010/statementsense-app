@@ -7,7 +7,8 @@ from analyser.engine import LoadedStatement
 from analyser.model import Statement, Transaction
 from analyser.verify import verify
 
-from cloud_worker.convert import different_banks, failed, plain, ready
+from cloud_worker.convert import different_banks, failed, ready
+from cloud_worker.details import flags, plain
 
 
 def loaded(*balances, own=None, **more):
@@ -149,3 +150,92 @@ def test_notes_are_in_plain_words():
         "Sample Finance: no payment in Nov 2026": "Sample Finance: no payment in Nov 2026",
     }.items():
         assert plain(pdf) == website
+
+
+def test_flags_are_short_sentences_with_their_section():
+    from analyser.sections.flags import Flag
+    said = flags([Flag("info", "Loan money received: SHOP 24 FINANCE 5,00,000; BAJAJ FINANCE 900"),
+                  Flag("watch", "Same party pays in and is paid out: A; B (X) (in 2,00,000, out 1,50,000); C (in 3,00,000, out 1,00,000) +2 more"),
+                  Flag("watch", "BANK LOAN RECOVERY: paid in pieces in Nov 2026"),
+                  Flag("watch", "Money out almost equals money in (9,95,000 out of 10,00,000 in) and little is kept: average balance -1,200"),
+                  Flag("info", "Party not shown by the bank for 5,000 in and 700 out"),
+                  Flag("watch", "A note nobody expected"),
+                  Flag("high", "6 bounce(s) for insufficient funds, 2,35,000 in total: 26 May, 29 May +4 more"),
+                  Flag("high", "1 of the borrower's own cheque(s) returned (charge only, reason not shown): 01 Nov 2026")])
+    assert [(f["level"], f.get("section"), f["text"]) for f in said] == [
+        ("high", "returns", "6 payments bounced for insufficient funds, ₹2,35,000 in total"),
+        ("high", "returns", "1 more cheque came back on 1 Nov 2026. The bank gives no reason."),
+        ("watch", "parties", "A; B (X) pays in (₹2,00,000) and is paid out (₹1,50,000)"),
+        ("watch", "parties", "C pays in (₹3,00,000) and is paid out (₹1,00,000)"),
+        ("watch", "parties", "2 more parties pay in and are paid out"),
+        ("watch", "loans", "Bank Loan Recovery: the EMI was paid in parts in Nov 2026"),
+        ("watch", "cashflow", "Almost everything that comes in goes out. Average balance is −₹1,200."),
+        ("watch", None, "A note nobody expected"),
+        ("info", "loans", "New loan received from SHOP 24 FINANCE, ₹5,00,000"),
+        ("info", "loans", "New loan received from Bajaj Finance, ₹900"),
+        ("info", "unknown", "The bank shows no party name for ₹5,000 in and ₹700 out")]
+
+
+def busy():
+    """Invented: 4 months with an EMI (November in two parts), rent, cheques, a bounce, cash and a nameless entry."""
+    rows, balance = [], D(500000)
+
+    def add(when, text, debit=0, credit=0, cheque=""):
+        nonlocal balance
+        balance += D(credit) - D(debit)
+        rows.append(Transaction(when, text, debit=D(debit), credit=D(credit), balance=balance, cheque_no=cheque))
+    for m in (9, 10, 11, 12):
+        add(date(2026, m, 1), "BY CASH DEPOSIT", credit=200000)
+        add(date(2026, m, 3), "NEFT-SAMPLE LANDLORD", debit=22000)
+        if m == 11:
+            add(date(2026, m, 5), "ACH D- BAJAJ FINANCE LTD-12345678", debit=11000)
+            add(date(2026, m, 7), "ACH D- BAJAJ FINANCE LTD-12345678", debit=7000)
+        else:
+            add(date(2026, m, 5), "ACH D- BAJAJ FINANCE LTD-12345678", debit=18000)
+        add(date(2026, m, 9), "CHQ PAID SAMPLE STORES", debit=50000, cheque=f"00041{m % 10}")
+    add(date(2026, 12, 11), "CHQ PAID SAMPLE STORES", debit=40000, cheque="000431")
+    add(date(2026, 12, 11), "REJECT: INSUFFICIENT FUNDS CHQ RETURN", credit=40000, cheque="000431")
+    add(date(2026, 12, 12), "IMPS/000000000002", credit=38000)
+    st = Statement(bank="Sample Bank", account_holder="SAMPLE TRADERS", account_no="000011114821", opening_balance=D(500000),
+                   period_from=date(2026, 9, 1), period_to=date(2026, 12, 15), page_count=1, transactions=rows)
+    return LoadedStatement(st, verify(st), "x.pdf")
+
+
+def test_the_lists_add_up_to_the_totals():
+    r = result(busy(), service.OK)
+    page, d = r["report"], r["report"]["details"]
+    assert d["statements"] == [{"fileName": "x.pdf", "bank": "Sample Bank", "accountEnds": "4821", "periodFrom": "2026-09-01", "periodTo": "2026-12-15",
+                                "openingBalance": 50000000, "closingBalance": page["overview"]["closingBalance"], "entries": r["entryCount"]}]
+    for side in ("moneyIn", "moneyOut"):
+        months = {m["month"]: m[side] for m in page["cashflow"]}
+        for m in d["partiesByMonth"]:
+            s = m[side]
+            assert s["total"] == months[m["month"]] == sum(p["amount"] for p in s["rows"]) + (s["rest"] or {"amount": 0})["amount"]
+            assert s["entries"] == sum(p["entries"] for p in s["rows"]) + (s["rest"] or {"entries": 0})["entries"]
+        assert sum(m["amount"] for m in d["modes"][side]) == r[side]
+        assert round(sum(m["percent"] for m in d["modes"][side]), 1) == 100
+    for x in d["recurring"]:
+        assert (x["total"], x["payments"]) == (sum(i["total"] for i in x["lines"]), sum(i["payments"] for i in x["lines"]))
+    for x in d["loans"]:
+        assert x["paid"] == sum(e["paid"] for e in x["entries"])
+
+
+def test_each_list_has_its_entries():
+    d = result(busy(), service.OK)["report"]["details"]
+    lender, = d["loans"]
+    assert (lender["emi"], lender["paid"], lender["payments"]) == (1800000, 7200000, 5)
+    assert lender["about"] == "Finance company. The November EMI was paid in parts."
+    assert [e["what"] for e in lender["entries"]].count("Part of the November EMI") == 2
+    bounce, = d["returns"]
+    assert (bounce["date"], bounce["amount"], bounce["kind"], bounce["chequeNo"]) == ("2026-12-11", 4000000, "funds", "431")
+    assert (len(d["cheques"]["issued"]), len(d["cheques"]["returned"])) == (5, 1)
+    assert [(u["date"], u["moneyIn"]) for u in d["unknown"]["listed"]] == [("2026-12-12", 3800000)]
+    assert d["partiesByMonth"][0]["moneyIn"]["rows"][0]["name"] == "Cash deposits"
+
+
+def test_many_small_parties_are_added_up():
+    from analyser.sections.parties import PartyRow
+    from cloud_worker.details import party_side
+    rows = [PartyRow(f"P{i}", f"P{i}", D(10000), 1) for i in range(53)] + [PartyRow("Txn total < 5K", "_SMALL", D(70), 7)]
+    s = party_side(rows, D(530070), 60, out=True)
+    assert (len(s["rows"]), s["rest"]) == (50, {"name": "Other parties", "amount": 3007000, "entries": 10})

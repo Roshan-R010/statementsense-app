@@ -3,6 +3,7 @@
 import type {
   Account, ApiError, CreditTransaction, CreditType, ErrorCode, Payment, PaymentStatus, Problem, Report, ReportPage, ReportStatus, StatementFile, Workspace,
 } from "./types";
+import { cashflow, checks, details, overview } from "./sample-report.ts";
 
 const err = (code: ErrorCode, message: string, retryable = false): ApiError => ({ code, message, retryable });
 
@@ -39,14 +40,10 @@ export const workspaces: Workspace[] = [
     createdAt: "2026-12-24T09:00:00Z", lastOpenedAt: "2026-12-24T09:00:00Z" },
 ];
 
-const months = [
-  { month: "2026-10", moneyIn: 24_50_000_00, moneyOut: 21_10_000_00 },
-  { month: "2026-11", moneyIn: 31_20_000_00, moneyOut: 33_05_000_00 },
-  { month: "2026-12", moneyIn: 18_75_000_00, moneyOut: 15_40_000_00 },
-];
+const months = cashflow.map(({ month, moneyIn, moneyOut }) => ({ month, moneyIn, moneyOut }));
 const problem = (kind: Problem["kind"]): Problem => ({
-  kind, entries: 1, checked: 857, short: "19 Nov is off by ₹590. Check it by hand.",
-  long: "1 of 857 entries does not add up: october.pdf, page 3, 19 Nov, gap of ₹590.",
+  kind, entries: 1, checked: 1962, short: "19 Nov is off by ₹590. Check it by hand.",
+  long: "1 of 1962 entries does not add up: october.pdf, page 3, 19 Nov, gap of ₹590.",
   places: [{ fileName: "october.pdf", page: 3, date: "2026-11-19", description: "NEFT SAMPLE SUPPLIER", shouldBe: 1_25_590_00, printed: 1_25_000_00, gap: 590_00 }],
 });
 
@@ -58,8 +55,8 @@ const unread = (id: string, status: ReportStatus, more: Partial<Report> = {}): R
   message: null, error: null, uploadedAt: "2026-12-26T10:00:00Z", removedAt: null, ...more,
 });
 const read = (id: string, status: ReportStatus, more: Partial<Report> = {}): Report => unread(id, status, {
-  files: files("ok", "ok"), bank: "Bank of Baroda", accountEnds: ["4821"], periodFrom: "2026-10-01", periodTo: "2026-12-20", entryCount: 857,
-  moneyIn: 74_45_000_00, moneyOut: 69_55_000_00, months, message: "Every balance adds up.", removedAt: "2027-01-25T10:05:00Z", ...more,
+  files: files("ok", "ok"), bank: "Bank of Baroda", accountEnds: ["4821"], periodFrom: "2026-05-01", periodTo: "2026-12-15", entryCount: 1962,
+  moneyIn: overview.moneyIn, moneyOut: overview.moneyOut, months, message: "Every balance adds up.", removedAt: "2027-01-25T10:05:00Z", ...more,
 });
 
 export const reports: Record<ReportStatus, Report> = {
@@ -80,26 +77,16 @@ export const reportAfterWrongPassword: Report = { ...reports.needs_password, fil
 export const reportOfDifferentBanks: Report = { ...reports.failed, files: files("ok", "ok"), error: errors.DIFFERENT_BANKS };
 
 const pageOf = (report: Report): ReportPage => ({
-  report, title: "Sample Traders",
-  overview: {
-    moneyIn: 74_45_000_00, moneyOut: 69_55_000_00, net: 4_90_000_00, averageBalance: 3_12_400_00,
-    openingBalance: 1_10_000_00, closingBalance: 6_00_000_00,
-    worthALook: [
-      { level: "high", text: "1 bounce(s) for insufficient funds, 25,000 in total: 12 Nov 2026" },
-      { level: "watch", text: "Sample Finance: no payment in Nov 2026" },
-      { level: "info", text: "Paying 1 lender(s); usual EMIs add up to about 25,000 a month" },
-    ],
-  },
-  cashflow: months.map((m, i) => ({ ...m, averageBalance: 3_00_000_00, entriesIn: 120, entriesOut: 160, returns: i === 1 ? 1 : 0 })),
+  report, title: "Sample Traders", overview, cashflow, details,
   loansAndReturns: {
-    loans: [{ lender: "Sample Finance", type: "NBFC", emi: 25_000_00, paid: 50_000_00, received: 0, payments: 2, missedMonths: ["2026-11"] }],
-    returns: [{ date: "2026-11-12", chequeNo: "000123", amount: 25_000_00, reason: "Funds insufficient", direction: "Issued by borrower" }],
+    loans: details.loans.map(loan => ({ lender: loan.lender, type: "NBFC", emi: loan.emi, paid: loan.paid, received: loan.received, payments: loan.payments, missedMonths: [] })),
+    returns: details.returns.map(({ date, chequeNo, amount, reason, direction }) => ({ date, chequeNo, amount: amount ?? 0, reason, direction })),
   },
   parties: {
-    paidIn: [{ name: "Sample Customer", amount: 40_00_000_00, entries: 32 }, { name: "Cash", amount: 5_00_000_00, entries: 9 }],
-    paidOut: [{ name: "Sample Supplier", amount: 38_00_000_00, entries: 41 }],
+    paidIn: [{ name: "Cash", amount: 46_40_100_00, entries: 128 }, { name: "Palm Traders", amount: 15_87_000_00, entries: 21 }],
+    paidOut: [{ name: "Blue Hill Foods", amount: 30_80_000_00, entries: 24 }],
   },
-  checks: [{ name: "Statement 1: every balance adds up", ok: !report.problem, detail: report.problem?.long ?? "" }],
+  checks: report.problem ? [{ ...checks[0], ok: false, detail: report.problem.long }, ...checks.slice(1)] : checks,
 });
 export const reportPages = {
   ready: pageOf(reports.ready),

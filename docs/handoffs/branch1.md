@@ -3,6 +3,7 @@
 Newest first. Only branch1 edits this file.
 Start each line with DONE, WAITING or REQUEST, then the step.
 
+- DONE: `ReportPage` has `details`: every list of the PDF, for the report design of 27 December 2026. Flags have a `section` and shorter sentences. The database and the API did not change. The worker needs the new code.
 - DONE: one report is made from 1 to 6 statements of one bank, chosen together on the main page. 1 credit = 1 report. One file fails: all fail. The billing design's text "One credit reads one statement" is out of date.
 - DONE: steps 1D and 1E, rebuilt for the new designs: contract version 2, database, API and worker, tested on this computer. Nothing is online yet.
   - Security test done: `secure/TESTED.md`. New for branch3: one report at a time (`REPORT_IN_PROGRESS`), and `requestKey` when starting an upload.

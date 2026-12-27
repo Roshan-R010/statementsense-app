@@ -118,7 +118,7 @@ export interface Report {
 
 export type FlagLevel = "high" | "watch" | "info";
 
-/** Everything on the report page. Each part is one tab. */
+/** Everything on the report page. */
 export interface ReportPage {
   report: Report;
   title: string; // the account holder, or the bank when no name is printed
@@ -129,7 +129,7 @@ export interface ReportPage {
     averageBalance: number | null;
     openingBalance: number | null; // null when there is more than one account
     closingBalance: number | null;
-    worthALook: { level: FlagLevel; text: string }[];
+    worthALook: { level: FlagLevel; text: string; section?: FlagSection }[]; // the flags. section: where to read more
   };
   cashflow: (Month & { averageBalance: number | null; entriesIn: number; entriesOut: number; returns: number })[];
   loansAndReturns: {
@@ -138,7 +138,51 @@ export interface ReportPage {
   };
   parties: { paidIn: Party[]; paidOut: Party[] }; // largest first, at most 50 each
   checks: { name: string; ok: boolean; detail: string }[];
+  details?: ReportDetails; // missing on reports made before 27 December 2026: their files are gone, so it cannot be added
 }
+export type FlagSection = "cashflow" | "returns" | "loans" | "parties" | "unknown";
+
+/** The same lists as in the PDF. Dates are date only. Amounts are never negative, except balances. */
+export interface ReportDetails {
+  statements: { fileName: string; bank: string; accountEnds: string; periodFrom: string | null; periodTo: string | null;
+    openingBalance: number | null; closingBalance: number | null; entries: number }[];
+  returns: ReturnedPayment[]; // date order
+  sentBack: { date: string; moneyIn: number; moneyOut: number; balance: number | null; reason: string; bankWords: string }[]; // NEFT, IMPS... not counted as returns
+  recurring: { party: string; total: number; payments: number; lines: RecurringLine[] }[]; // largest first
+  loans: { lender: string; about: string; emi: number | null; paid: number; received: number; payments: number;
+    entries: { date: string; paid: number; received: number; what: string }[] }[]; // about: "Finance company. No payment in Nov 2026."
+  partiesByMonth: { month: string; moneyIn: PartySide; moneyOut: PartySide }[];
+  unknown: { moneyIn: number; moneyOut: number; entries: number; // all of them
+    listed: { date: string; moneyIn: number; moneyOut: number; bankWords: string }[]; // Rs 10,000 or more
+    smallEntries: number; smallTotal: number }; // the rest
+  cheques: { issued: Cheque[]; deposited: Cheque[]; returned: Cheque[] }; // cheque number order
+  modes: { moneyIn: ModeShare[]; moneyOut: ModeShare[] }; // largest first
+}
+export interface ReturnedPayment {
+  date: string;
+  countedIn: string; // "2026-11": the month it counts in. Not always the month of date, when only the charge is in the statement
+  chequeNo: string;
+  amount: number | null; // null: only the return charge is in the statement
+  balance: number | null;
+  kind: "funds" | "technical" | "unknown";
+  reason: string; // "" when the bank gives none
+  direction: string;
+  charge: number;
+  bankWords: string;
+}
+export interface RecurringLine {
+  amount: number | null; // null: different amounts
+  payments: number;
+  total: number;
+  pattern: string; // "Monthly, 11th"
+  about: string; // "Mandate …1234", or ""
+  dates: string[];
+  others: { amount: number; date: string }[]; // payments in this line of a slightly different amount
+}
+export interface PartySide { total: number; entries: number; rows: Party[]; rest: Party | null } // rest: small parties together
+export interface Cheque { date: string; chequeNo: string; amount: number; party: string }
+export interface ModeShare { mode: string; amount: number; entries: number; percent: number } // 25.5. They add up to 100
+
 export interface Party { name: string; amount: number; entries: number }
 
 export interface CreditTransaction {
