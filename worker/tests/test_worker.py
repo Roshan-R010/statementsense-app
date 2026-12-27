@@ -135,8 +135,14 @@ def test_a_real_file_becomes_a_report_shaped_like_the_contract(tmp_path):
     want, got = keys(sample), keys(r["report"])
     want.pop("report")
     assert got.keys() == want.keys()
+    flag = got["overview"].pop("worthALook")  # section is not always there
+    assert set(flag[0] if flag else {}) <= set(want["overview"].pop("worthALook")[0])
     for part in ("overview", "cashflow", "parties", "checks"):
         assert got[part] == want[part], part
+    assert got["details"].keys() == want["details"].keys()
+    for part in ("statements", "modes"):
+        assert got["details"][part] == want["details"][part], part
+    assert got["details"]["unknown"].keys() == want["details"]["unknown"].keys()
     assert got["loansAndReturns"].keys() == want["loansAndReturns"].keys()
     assert set(r) - {"report", "reportPath", "aiPaise", "holder"} <= set(sample["report"])
 

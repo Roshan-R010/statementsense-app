@@ -92,7 +92,7 @@ No credits: step 2 or 4 answers `INSUFFICIENT_CREDITS`. Offer **Buy credits**. A
 
 ## Report page
 
-`GET /api/reports/:id/page` has one part for each tab: `overview`, `cashflow`, `loansAndReturns`, `parties`, `checks`. The red box is `report.problem`; **Show entry** opens `problem.places`. For kind `check`, never use the word suspicious.
+`GET /api/reports/:id/page` has the main numbers in `overview`, `cashflow` and `checks`, and every list of the PDF in `details`. Reports made before 27 December 2026 have no `details`: show what `cashflow`, `loansAndReturns` and `parties` hold. A flag's `section` says where to read more. The red box is `report.problem`; **Show entry** opens `problem.places`. For kind `check`, never use the word suspicious.
 
 After 30 days the status is `removed`: the PDF and all its numbers are gone. Only the file names, bank, dates and entry count stay.
 
