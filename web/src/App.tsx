@@ -8,6 +8,7 @@ import UploadPage from './features/upload/page'
 import WorkspacesPage from './features/workspaces/page'
 import ReportPage from './features/report/page'
 import './workspace-index.css'
+import './navbar.css'
 
 type FeaturePage = React.ComponentType
 const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/page.tsx', { eager: true })
@@ -89,12 +90,12 @@ function Site() {
   const initials = person.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('')
   if (path === '/sign-in' && !signIn.on) return <SignInPage onContinue={() => navigate('/')}/>
   const menu = [
-    { path: '/', label: 'New analysis', icon: 'document' as const },
+    { path: '/', label: 'New analysis', shortLabel: 'Analyse', icon: 'document' as const },
     { path: '/workspaces', label: 'Workspaces', icon: 'grid' as const },
     { path: '/billing', label: 'Billing', icon: 'card' as const },
   ]
   return <div className={`app-shell ${named ? 'named-page' : ''}`}>
-    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name="chart" size={18}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={18}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={18}/><span>Settings</span></button>{person && <div className="sidebar-account"><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
+    <aside className="sidebar"><div className="brand" title="StatementSense"><span className="brand-mark"><Icon name="chart" size={17}/></span><span className="brand-name">StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} aria-label={item.label} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><span className="nav-icon"><Icon name={item.icon} size={16}/></span><span className="nav-label">{'shortLabel' in item ? item.shortLabel : item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><span className="nav-icon"><Icon name="settings" size={16}/></span><span className="nav-label">Settings</span></button>{person && <div className="sidebar-account" title={person}><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
     <main className="main"><header className="topbar"><span className="mobile-brand">StatementSense</span><span className="credit">{credits === undefined ? '' : `${credits} ${credits === 1 ? 'credit' : 'credits'}`} <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
       {path === '/' || path === '/new-analysis' || path === '/sign-in' ? <UploadPage key={addTo} into={addTo} workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onStarted={made => { remember(`report ${made.id}`, made); if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() }} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
         : reportId ? report.value ? <ReportPage key={reportId} report={report.value} onChanged={report.reload} onAgain={() => navigate('/')} onBack={() => navigate(`/workspaces/${workspaceId}`)} onList={() => navigate('/workspaces')}/> : <Waiting problem={report.error} again={report.reload} what="report" back={() => navigate(`/workspaces/${workspaceId}`)}/>

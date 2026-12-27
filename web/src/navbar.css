@@ -1,0 +1,104 @@
+/* Compact charcoal navigation shared by the app pages. */
+.app-shell > .sidebar {
+  position: sticky;
+  top: 0;
+  width: 64px;
+  height: var(--screen);
+  flex: 0 0 64px;
+  margin: 0;
+  padding: 16px 6px 18px;
+  border: 0;
+  border-radius: 0;
+  background: #1d2127;
+  box-shadow: none;
+  color: #e8edf2;
+  align-items: center;
+}
+.sidebar .brand {
+  width: 100%;
+  justify-content: center;
+  padding: 0 0 20px;
+}
+.sidebar .brand-mark {
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  background: #f2f6f8;
+  color: #1d2127;
+}
+.sidebar .brand-name,
+.sidebar .sidebar-person { display: none; }
+.sidebar nav { width: 100%; gap: 7px; }
+.sidebar .nav-item {
+  width: 100%;
+  min-height: 54px;
+  padding: 3px 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  background: transparent;
+  color: #c9d1da;
+  box-shadow: none;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.15;
+  text-align: center;
+}
+.sidebar .nav-item:hover,
+.sidebar .nav-item.active {
+  background: transparent;
+  color: #fff;
+  box-shadow: none;
+}
+.sidebar .nav-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 25px;
+  border-radius: 11px;
+}
+.sidebar .nav-item:hover .nav-icon { background: #343b43; }
+.sidebar .nav-item.active .nav-icon,
+.sidebar .nav-item.active:hover .nav-icon {
+  background: #f3f6f8;
+  color: #1d2127;
+}
+.sidebar .nav-label { max-width: 100%; white-space: nowrap; }
+.sidebar .settings { margin-top: auto; }
+.sidebar .sidebar-account {
+  width: 100%;
+  justify-content: center;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.sidebar .sidebar-avatar {
+  width: 22px;
+  height: 22px;
+  background: #f3f6f8;
+  color: #1d2127;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+@media (max-width: 750px) {
+  .app-shell > .sidebar {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    min-height: 66px;
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0;
+  }
+  .sidebar .brand,
+  .sidebar .sidebar-account { display: none; }
+  .sidebar nav { display: contents; }
+  .sidebar .nav-item { width: auto; min-width: 65px; min-height: 50px; padding: 2px 6px; }
+  .sidebar .settings { margin-top: 0; }
+}

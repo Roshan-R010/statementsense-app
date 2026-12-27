@@ -26,3 +26,5 @@ DONE: Enlarged the Sample Traders report overview after feedback that it appeare
 
 
 DONE: The report page is rebuilt from the design "Page 3 · Report" of 27 December 2026: Summary, Cashflow, Returns, Recurring, Loans, Parties, Unknown entries, Cheques and Charts, each with its own address (`?section=loans`). The old page is gone. It needs `details` in `contracts/v2/` from branch1: merge that first. Reports made before that show what they have.
+
+DONE: Changed the shared app navigation to the supplied charcoal rail: compact logo, stacked icon and label links, highlighted active icon, bottom Settings, and account initials. The page content and Billing/Settings features stay as they are. `npm run build` passes after installing the latest locked dependencies.
