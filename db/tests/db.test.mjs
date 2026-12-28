@@ -339,11 +339,14 @@ test("the workspace list says what is going on inside", async () => {
   assert.equal((await fn("api_workspaces", p))[1].id, other.id, "last opened comes first");
 });
 
-test("a payment adds its credits once, at Rs 50 each", async () => {
+test("a payment adds its credits once, at Rs 49 each", async () => {
   const p = await person();
   const a = await fn("api_start_payment", p, 3, "click-0001");
   assert.equal((await fn("api_start_payment", p, 3, "click-0001")).payment.id, a.payment.id);
-  assert.equal(a.payment.amountPaise, 15000);
+  assert.equal(a.payment.amountPaise, 14700);
+  // Started before the price changed: the same click still asks for the old amount
+  await pool.query("update payments set amount_paise = 15000 where id = $1", [a.payment.id]);
+  assert.equal((await fn("api_start_payment", p, 3, "click-0001")).payment.amountPaise, 15000);
   await fn("payment_linked", a.payment.id, "plink_1", "https://rzp.example/1");
   await Promise.all([1, 2, 3].map(() => fn("settle_payment", a.payment.id, "paid")));
   await fn("settle_payment", a.payment.id, "cancelled");

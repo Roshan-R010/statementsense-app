@@ -95,7 +95,7 @@ test("nothing works without signing in", async () => {
 test("a new account", async () => {
   const p = await person();
   const r = await p.call("GET", "/account");
-  assert.deepEqual(r.body, { id: p.id, name: "Asha Example", email: `${p.id}@example.com`, credits: { available: 1, held: 0 }, creditPricePaise: 5000 });
+  assert.deepEqual(r.body, { id: p.id, name: "Asha Example", email: `${p.id}@example.com`, credits: { available: 1, held: 0 }, creditPricePaise: 4900 });
   assert.equal(r.headers.get("cache-control"), "no-store");
 });
 
@@ -178,7 +178,7 @@ test("a report: made with the statement, charged, shown, downloaded, removed", a
   assert.equal((await p.call("DELETE", `/reports/${id}`)).status, 204);
 });
 
-test("buying credits: Rs 50 each, added once, only when Razorpay says paid", async () => {
+test("buying credits: Rs 49 each, added once, only when Razorpay says paid", async () => {
   const p = await person();
   const buy = (credits, requestKey = randomUUID()) => p.call("POST", "/payments", { credits, requestKey });
   for (const bad of [0, 101, 1.5, "2"]) assert.equal((await buy(bad)).body.code, "INVALID_INPUT");
@@ -188,14 +188,14 @@ test("buying credits: Rs 50 each, added once, only when Razorpay says paid", asy
   assert.deepEqual((await p.call("GET", "/payments")).body.items, [], "never started, so not shown");
   razorpayDown = false;
   const { payment, checkoutUrl } = (await buy(2, key)).body;
-  assert.deepEqual([payment.amountPaise, payment.status, (await buy(2, key)).body.checkoutUrl, links.size], [10000, "pending", checkoutUrl, 1]);
+  assert.deepEqual([payment.amountPaise, payment.status, (await buy(2, key)).body.checkoutUrl, links.size], [9800, "pending", checkoutUrl, 1]);
   const link = nth(1);
-  assert.deepEqual([link.asked.amount, link.asked.callback_url], [10000, `https://app.example/billing?payment=${payment.id}`]);
+  assert.deepEqual([link.asked.amount, link.asked.callback_url], [9800, `https://app.example/billing?payment=${payment.id}`]);
   assert.equal((await p.call("GET", `/payments/${payment.id}`)).body.status, "pending");
   razorpayDown = true;
   assert.equal((await p.call("GET", "/account")).body.credits.available, 1, "Razorpay down keeps nobody out");
   razorpayDown = false;
-  Object.assign(link, { status: "paid", amount_paid: 10000 });
+  Object.assign(link, { status: "paid", amount_paid: 9800 });
   assert.equal((await p.call("GET", "/account")).body.credits.available, 3, "found without coming back to the billing page");
   assert.equal((await p.call("GET", `/payments/${payment.id}`)).body.status, "paid");
   assert.equal((await p.call("GET", "/account")).body.credits.available, 3);
@@ -268,7 +268,7 @@ test("ten clicks on Pay: one payment, one link, and the credits once", async () 
   assert.deepEqual([new Set(good.map((g) => g.body.checkoutUrl)).size, links.size], [1, 1]);
   const again = await p.call("POST", "/payments", { credits: 100, requestKey });
   assert.equal(again.body.payment.credits, 3, "the same click cannot become a bigger order");
-  Object.assign(nth(1), { status: "paid", amount_paid: 15000 });
+  Object.assign(nth(1), { status: "paid", amount_paid: 14700 });
   await Promise.all(Array.from({ length: 10 }, (_, i) => p.call("GET", i % 2 ? "/account" : `/payments/${again.body.payment.id}`)));
   assert.equal((await p.call("GET", "/account")).body.credits.available, 4);
 });
@@ -277,7 +277,7 @@ test("cheating on payments", async () => {
   const p = await person();
   const buy = async () => (await p.call("POST", "/payments", { credits: 2, requestKey: randomUUID(), amountPaise: 1, status: "paid" })).body.payment;
   const a = await buy();
-  assert.deepEqual([a.amountPaise, a.status], [10000, "pending"], "a price or status sent by the browser is ignored");
+  assert.deepEqual([a.amountPaise, a.status], [9800, "pending"], "a price or status sent by the browser is ignored");
   await p.call("GET", `/payments/${a.id}?razorpay_payment_link_status=paid&razorpay_payment_id=pay_fake`);
   assert.equal((await p.call("GET", "/account")).body.credits.available, 1, "coming back with a made-up address adds nothing");
   Object.assign(nth(1), { status: "paid", amount_paid: 100 });
