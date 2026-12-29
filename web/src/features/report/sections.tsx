@@ -28,8 +28,8 @@ function Verdict({ page: { report: { problem, files }, checks } }: { page: Repor
   const [shown, setShown] = useState(false)
   const kind = problem?.kind ?? 'ok'
   return <div className={`rp-verdict ${kind}`}>
-    <div className="rp-verdict-line"><strong>{{ ok: 'Verified', check: 'Check', suspicious: 'Problem' }[kind]}</strong>
-      <span>{problem ? <><b>{kind === 'suspicious' ? 'Check this statement by hand before you trust it.' : 'Please check this by hand.'}</b> {problem.long || problem.short}</>
+    <div className="rp-verdict-line"><strong>{problem?.missing ? 'Missing' : { ok: 'Verified', check: 'Check', suspicious: 'Problem' }[kind]}</strong>
+      <span>{problem ? <>{!problem.missing && <b>{kind === 'suspicious' ? 'Check this statement by hand before you trust it.' : 'Please check this by hand.'}</b>} {problem.long || problem.short}</>
         : `Every balance and total in ${files.length > 1 ? 'these statements' : 'this statement'} adds up.`}</span>
       <button aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : problem ? 'Show details' : `Show ${count(checks.length, 'check')}`}</button></div>
     {shown && <div className="rp-verdict-more">
@@ -69,17 +69,18 @@ export function Cashflow({ page }: SectionProps) {
   const { overview, cashflow } = page
   const row = (name: string, item: MonthRow, kind = '') => <tr key={name} className={kind}><td>{name}</td><td className="n">{amount(item.moneyIn)}</td><td className="n">{amount(item.moneyOut)}</td><Balanced value={item.moneyIn - item.moneyOut}/><Balanced value={item.averageBalance}/>
     <td className="n">{item.entriesIn.toLocaleString('en-IN')}</td><td className="n">{item.entriesOut.toLocaleString('en-IN')}</td><td className={`n ${kind ? '' : item.returns ? 'returned' : 'nil'}`}>{item.returns}</td></tr>
+  const given = cashflow.filter(item => !item.noStatement), left = cashflow.filter(item => item.noStatement).map(item => monthYear(item.month))
   const recent = [3, 6, 9, 12].filter(n => n < cashflow.length)
   return <>
     <Figures items={[['Money in', rupees(overview.moneyIn)], ['Money out', rupees(overview.moneyOut)], ['Net cashflow', rupees(overview.net)], ['Average balance', rupees(overview.averageBalance)]]}/>
     <Table columns={[['Month', '', 16], ['Money in', 'n', 13], ['Money out', 'n', 13], ['Net', 'n', 13], ['Avg balance', 'n', 13], ['Entries in', 'n', 10.5], ['Entries out', 'n', 12], ['Returns', 'n', 9.5]]}>
-      {cashflow.map(item => row(monthYear(item.month), item))}
+      {cashflow.map(item => item.noStatement ? <tr key={item.month}><td>{monthYear(item.month)}</td><td colSpan={7} className="nil">No statement given</td></tr> : row(monthYear(item.month), item))}
       {cashflow.length > 0 && row('Total', { ...together(cashflow), averageBalance: overview.averageBalance }, 'total')}
-      {cashflow.length > 1 && row('Monthly average', together(cashflow, cashflow.length), 'plain')}
+      {cashflow.length > 1 && row('Monthly average', together(cashflow, given.length), 'plain')}
       {recent.length > 0 && <Group name="Recent months" span={8}/>}
       {recent.map(n => row(`Last ${n} months`, together(cashflow.slice(-n)), 'plain'))}
     </Table>
-    <p className="rp-foot">Average balance is the average of each day’s closing balance. {dates(page).partMonths()}</p>
+    <p className="rp-foot">Average balance is the average of each day’s closing balance. {dates(page).partMonths()}{left.length > 0 && ` The averages leave out ${left.join(', ')}: no statement was given.`}</p>
   </>
 }
 

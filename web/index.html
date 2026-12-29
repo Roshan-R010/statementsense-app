@@ -1,2 +1,13 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>StatementSense</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>StatementSense</title>
+<style>
+/* Seen only when the website does not start: at once when a file is missing, otherwise after 15 seconds. The website replaces it. */
+body{background:#aee6cd}
+.not-started{visibility:hidden;max-width:520px;margin:24vh auto 0;padding:0 24px;color:#0f172a;font-family:Inter,system-ui,sans-serif;text-align:center;animation:not-started 0s 15s forwards}
+.not-started.now{visibility:visible}
+.not-started h1{margin:0;font-size:27px;font-weight:600}.not-started p{margin:12px 0 28px;color:#33475a;font-size:16px}
+.not-started a{display:inline-block;padding:13px 24px;border-radius:12px;background:#047857;color:#fff;font-size:15px;font-weight:500;text-decoration:none}
+@keyframes not-started{to{visibility:visible}}
+</style>
+<script>addEventListener('error',function(){var note=document.querySelector('.not-started');if(note)note.className+=' now'},true)</script>
+</head><body><div id="root"><div class="not-started"><h1>StatementSense did not open</h1><p>Please reload the page.</p><a href="">Reload</a></div></div><script type="module" src="/src/main.tsx"></script></body></html>

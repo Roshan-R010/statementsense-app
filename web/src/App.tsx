@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import { WORKING } from '../../contracts/v2/types'
-import { backend, forgetAll, preload, problemOf, remember, signIn, useLoaded } from './backend'
-import type { Problem } from './backend/backend'
+import { backend, forget, forgetAll, preload, problemOf, remember, signIn, useLoaded } from './backend'
+import { Problem } from './backend/backend'
+import { errors } from '../../contracts/v2/samples'
+import { ErrorPage, Guard, LoadError } from './components/ErrorPage'
 import { Icon } from './components/Icon'
 import SignInPage from './features/sign-in/page'
 import UploadPage from './features/upload/page'
+import { forgetKept } from './features/upload/kept'
+import { useUpload } from './features/upload/use-upload'
 import WorkspacesPage from './features/workspaces/page'
 import ReportPage from './features/report/page'
+import { waitsFromNow } from './features/report/waiting'
 import './workspace-index.css'
 import './navbar.css'
 
@@ -14,15 +19,27 @@ type FeaturePage = React.ComponentType
 const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/page.tsx', { eager: true })
 const normalisePath = (value: string) => value.replace(/\/+$/, '') || '/'
 
+async function loadReports(workspaceId: string) {
+  const reports = await backend.reports(workspaceId)
+  reports.forEach(item => remember(`report ${item.id}`, item)) // a report page then opens at once
+  return reports
+}
+const aheadOf = (workspaceId: string) => preload(`reports ${workspaceId}`, () => loadReports(workspaceId))
+
+const noInternet = new Problem(errors.SERVICE_UNAVAILABLE, true)
+const reloadPage = () => { if (navigator.onLine) window.location.reload() }
+
 /** Decides between the sign-in page and the website. While sign-in is off everything is open, with sample data. */
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(signIn.on ? null : true)
   useEffect(() => {
     if (!signIn.on) return
     void signIn.needed().then(needed => setSignedIn(!needed), () => setSignedIn(false))
-    return signIn.onChange(now => { if (!now) forgetAll(); setSignedIn(now) })
+    return signIn.onChange(now => { if (!now) { forgetAll(); void forgetKept() } setSignedIn(now) })
   }, [])
   if (signedIn === null) return <div className="app-shell"><main className="main"><p className="loading-note" role="status">Loading…</p></main></div>
+  // Without internet the sign-in cannot be checked: that does not mean they are signed out
+  if (!signedIn && signIn.on && !navigator.onLine) return <LoadError whole problem={noInternet} again={reloadPage}/>
   if (!signedIn) return <SignInPage/>
   return <Site/>
 }
@@ -30,10 +47,10 @@ export function App() {
 function Site() {
   const [path, setPath] = useState(normalisePath(window.location.pathname))
   const [dialog, setDialog] = useState(normalisePath(window.location.pathname) === '/workspaces' && new URLSearchParams(window.location.search).get('new') === '1')
-  const [addTo, setAddTo] = useState('') // the workspace whose "Add statement" was pressed
+  const [visit, setVisit] = useState(0) // goes up with every page opened, also the same one again
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
-  useEffect(() => { const onPop = () => setPath(normalisePath(window.location.pathname)); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
+  useEffect(() => { const onPop = () => { setPath(normalisePath(window.location.pathname)); setVisit(count => count + 1) }; window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
   useEffect(() => {
     if (!dialog) return
     const onEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeDialog() }
@@ -46,23 +63,25 @@ function Site() {
     setDialog(false)
     if (new URLSearchParams(window.location.search).get('new') === '1') window.history.replaceState({}, '', window.location.pathname)
   }
-  function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); setAddTo(''); window.scrollTo(0, 0) }
+  function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); setVisit(count => count + 1); if (!upload.files.length) upload.saveIn(''); window.scrollTo(0, 0) }
+  const upload = useUpload(made => { waitsFromNow(made.id); remember(`report ${made.id}`, made); if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() })
 
   const segments = path.split('/').filter(Boolean)
-  const workspaceId = segments[0] === 'workspaces' ? segments[1] : undefined
-  const reportId = segments[0] === 'workspaces' && segments[2] === 'reports' ? segments[3] : undefined
+  // /workspaces/one or /workspaces/one/reports/two. Anything longer is no page of ours
+  const inWorkspace = segments[0] === 'workspaces' && (segments.length === 2 || segments.length === 4 && segments[2] === 'reports')
+  const workspaceId = inWorkspace ? segments[1] : undefined
+  const reportId = inWorkspace ? segments[3] : undefined
 
   const account = useLoaded('account', () => backend.account())
   const workspaces = useLoaded('workspaces', () => backend.workspaces(), list => path === '/workspaces' && list.some(item => item.processing))
-  const inside = useLoaded(workspaceId && !reportId ? `workspace ${workspaceId}` : null, async () => {
-    const [workspace, reports] = await Promise.all([backend.openWorkspace(workspaceId!), backend.reports(workspaceId!)])
-    reports.forEach(item => remember(`report ${item.id}`, item)) // a report page then opens at once
-    return { workspace, reports }
-  }, ({ reports }) => signIn.on && reports.some(item => WORKING.includes(item.status)))
+  // The name is known from the list, so opening a workspace waits for its reports only, and those are often here already
+  const opened = useLoaded(workspaceId && !reportId ? `workspace ${workspaceId}` : null, () => backend.openWorkspace(workspaceId!))
+  const inside = useLoaded(workspaceId && !reportId ? `reports ${workspaceId}` : null, () => loadReports(workspaceId!),
+    reports => signIn.on && reports.some(item => WORKING.includes(item.status)))
   const report = useLoaded(reportId ? `report ${reportId}` : null, () => backend.report(reportId!), item => signIn.on && WORKING.includes(item.status))
 
   // Credits and the list change when a report is finished, and when another page is opened
-  const working = inside.value?.reports.filter(item => WORKING.includes(item.status)).length ?? 0
+  const working = inside.value?.filter(item => WORKING.includes(item.status)).length ?? 0
   const status = report.value?.status
   const { reload: reloadAccount } = account
   const { reload: reloadWorkspaces } = workspaces
@@ -70,6 +89,9 @@ function Site() {
 
   useEffect(() => { window.addEventListener('credits-changed', reloadAccount); return () => window.removeEventListener('credits-changed', reloadAccount) }, [reloadAccount])
 
+  // The workspaces used last are fetched before they are clicked; the others when the mouse is over them
+  const list = workspaces.value
+  useEffect(() => list && [...list].sort((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt)).slice(0, 8).forEach(item => aheadOf(item.id)), [list])
   useEffect(() => preload('payments', () => backend.payments()), [])
 
   async function createWorkspace(name: string) {
@@ -82,34 +104,50 @@ function Site() {
 
   // These pages have their name at the top left, and only the number of credits at the top right
   const named = workspaceId !== undefined || path === '/billing' || path === '/settings'
-  const known = inside.error ? undefined : inside.value?.workspace ?? workspaces.value?.find(item => item.id === workspaceId)
-  const featureName = segments[0] || ''
-  const AdditionalPage = featureModules[`./features/${featureName}/page.tsx`]?.default
+  const failed = opened.error ?? inside.error
+  const known = failed ? undefined : workspaces.value?.find(item => item.id === workspaceId) ?? opened.value
+  const AdditionalPage = path === '/billing' || path === '/settings' ? featureModules[`./features${path}/page.tsx`]?.default : undefined
   const credits = account.value?.credits.available
   const person = account.value ? account.value.name || account.value.email : ''
   const initials = person.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('')
   if (path === '/sign-in' && !signIn.on) return <SignInPage onContinue={() => navigate('/')}/>
   const menu = [
-    { path: '/', label: 'New analysis', shortLabel: 'Analyse', icon: 'document' as const },
+    { path: '/', label: 'New analysis', icon: 'document' as const },
     { path: '/workspaces', label: 'Workspaces', icon: 'grid' as const },
     { path: '/billing', label: 'Billing', icon: 'card' as const },
   ]
   return <div className={`app-shell ${named ? 'named-page' : ''}`}>
-    <aside className="sidebar"><div className="brand" title="StatementSense"><span className="brand-mark"><Icon name="chart" size={17}/></span><span className="brand-name">StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} aria-label={item.label} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><span className="nav-icon"><Icon name={item.icon} size={16}/></span><span className="nav-label">{'shortLabel' in item ? item.shortLabel : item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><span className="nav-icon"><Icon name="settings" size={16}/></span><span className="nav-label">Settings</span></button>{person && <div className="sidebar-account" title={person}><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
+    <Chalk/>
+    <aside className="sidebar"><div className="brand"><span className="brand-mark"><Icon name="chart" size={19}/></span><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={19}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={19}/><span>Settings</span></button>{person && <div className="sidebar-account" title={person}><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
     <main className="main"><header className="topbar"><span className="mobile-brand">StatementSense</span><span className="credit">{credits === undefined ? '' : `${credits} ${credits === 1 ? 'credit' : 'credits'}`} <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
-      {path === '/' || path === '/new-analysis' || path === '/sign-in' ? <UploadPage key={addTo} into={addTo} workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onStarted={made => { remember(`report ${made.id}`, made); if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() }} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
-        : reportId ? report.value ? <ReportPage key={reportId} report={report.value} onChanged={report.reload} onAgain={() => navigate('/')} onBack={() => navigate(`/workspaces/${workspaceId}`)} onList={() => navigate('/workspaces')}/> : <Waiting problem={report.error} again={report.reload} what="report" back={() => navigate(`/workspaces/${workspaceId}`)}/>
+      <Guard place={visit} home={path === '/' ? undefined : () => navigate('/')}>{path === '/' || path === '/new-analysis' || path === '/sign-in' ? <UploadPage upload={upload} workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
+        : reportId ? report.value ? <ReportPage key={reportId} report={report.value} onChanged={report.reload} onAgain={() => navigate('/')} onBack={() => navigate(`/workspaces/${workspaceId}`)} onList={() => navigate('/workspaces')}/> : <Waiting problem={report.error} again={report.reload} what="report" back={() => navigate('/workspaces')}/>
         : path === '/workspaces' && !workspaces.value ? <Waiting problem={workspaces.error} again={workspaces.reload} what="workspaces"/>
-        : workspaceId && !known ? <Waiting problem={inside.error} again={inside.reload} what="workspace" back={() => navigate('/workspaces')}/>
-        : path === '/workspaces' || workspaceId ? <WorkspacesPage workspaces={workspaces.value ?? []} workspace={workspaceId ? known : null} reports={inside.value?.reports} onCreate={openDialog} onOpen={id => navigate(id ? `/workspaces/${id}` : '/workspaces')} onRename={async (id, name) => { await backend.renameWorkspace(id, name); reloadWorkspaces() }} onDelete={async id => { await backend.deleteWorkspace(id); reloadWorkspaces(); reloadAccount() }} onAdd={id => { navigate('/'); setAddTo(id) }} onReport={(id, target) => navigate(`/workspaces/${id}/reports/${target}`)}/>
+        : workspaceId && !known ? <Waiting problem={failed} again={() => { opened.reload(); inside.reload() }} what="workspace" back={() => navigate('/workspaces')}/>
+        : path === '/workspaces' || workspaceId ? <WorkspacesPage workspaces={workspaces.value ?? []} workspace={workspaceId ? known : null} reports={inside.value} onCreate={openDialog} onAhead={aheadOf} onOpen={id => navigate(id ? `/workspaces/${id}` : '/workspaces')} onRename={async (id, name) => { await backend.renameWorkspace(id, name); reloadWorkspaces() }} onDelete={async id => { await backend.deleteWorkspace(id); if (upload.workspaceId === id) upload.saveIn(''); reloadWorkspaces(); reloadAccount() }} onDeleteReport={async id => {
+          // Already gone, for example in another tab: that is what was asked
+          await backend.deleteReport(id).catch(e => { if (problemOf(e).code !== 'NOT_FOUND') throw e })
+          forget(`report ${id}`); forget(`page ${id}`)
+          if (workspaceId && inside.value) remember(`reports ${workspaceId}`, inside.value.filter(item => item.id !== id))
+          inside.reload(); reloadWorkspaces(); reloadAccount()
+        }} onAdd={id => { navigate('/'); upload.saveIn(id) }} onReport={(id, target) => navigate(`/workspaces/${id}/reports/${target}`)}/>
         : AdditionalPage ? <AdditionalPage/>
-        : <section className="placeholder-screen"><div className="eyebrow">STATEMENTSENSE</div><h1>Page not found</h1><button className="outline-button" onClick={() => navigate('/')}>Back to new analysis</button></section>}
+        : <ErrorPage title="Page not found" text="This address does not exist." actions={[{ label: 'New analysis', go: () => navigate('/') }]}/>}</Guard>
     </main>
     {dialog && <div className="dialog-backdrop" onClick={closeDialog}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={event => event.stopPropagation()}><button className="dialog-close icon-button" aria-label="Close" onClick={closeDialog}><Icon name="close"/></button><h2 id="dialog-title">New workspace</h2><form onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('name') || '').trim(); if (name && !creating) void createWorkspace(name) }}><label htmlFor="workspace-name">Workspace name</label><input id="workspace-name" name="name" maxLength={60} required placeholder="Personal finances" autoFocus/>{createError && <p className="error" role="alert">{createError}</p>}<div className="dialog-actions"><button type="button" className="outline-button" onClick={closeDialog}>Cancel</button><button type="submit" className="green-button" disabled={creating}>Create workspace</button></div></form></div></div>}
   </div>
 }
 
-function Waiting({ problem, again, what, back }: { problem?: Problem, again: () => void, what: string, back?: () => void }) {
+/** Gives a straight line the dusty look of chalk. Used by the workspace boxes. */
+function Chalk() {
+  return <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><filter id="chalk" x="-4%" y="-12%" width="108%" height="124%">
+    <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="3" seed="9"/>
+    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.1 1.4" result="grain"/>
+    <feComposite in="SourceGraphic" in2="grain" operator="in"/>
+  </filter></svg>
+}
+
+function Waiting({ problem, again, what, back }: { problem?: Problem, again: () => void, what: 'report' | 'workspace' | 'workspaces', back?: () => void }) {
   if (!problem) return <p className="loading-note" role="status">Loading your {what}…</p>
-  return <section className="content-screen"><div className="state-panel" role="alert"><strong>{problem.code === 'NOT_FOUND' ? `We could not find that ${what}` : `We could not load your ${what}`}</strong>{problem.code !== 'NOT_FOUND' && <p>{problem.message}</p>}{problem.retryable && <button className="outline-button" onClick={again}>Try again</button>}{back && <button className="outline-button" onClick={back}>Back</button>}</div></section>
+  return <LoadError problem={problem} again={again} what={what === 'workspaces' ? undefined : what} back={back}/>
 }

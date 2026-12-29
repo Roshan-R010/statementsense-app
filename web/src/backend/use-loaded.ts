@@ -5,10 +5,17 @@ import { problemOf, type Problem } from './backend'
 // Only in this tab's memory, and emptied when the person signs out.
 const last = new Map<string, unknown>()
 export const remember = (key: string, value: unknown) => { last.set(key, value) }
-export const forgetAll = () => last.clear()
+export const forgetAll = () => { last.clear(); coming.clear() }
+const coming = new Map<string, Promise<unknown>>() // on their way: a page opened meanwhile waits for the same answer
+/** After deleting it. */
+export const forget = (key: string) => { last.delete(key); coming.delete(key) }
 /** Loads something before its page is opened. */
 export function preload<T>(key: string, load: () => Promise<T>) {
-  if (!last.has(key)) load().then(value => remember(key, value), () => {}) // the page itself says what went wrong
+  if (last.has(key) || coming.has(key)) return
+  const answer = load()
+  coming.set(key, answer)
+  const mine = () => coming.get(key) === answer && coming.delete(key) // not after signing out
+  answer.then(value => { if (mine()) remember(key, value) }, mine) // the page itself says what went wrong
 }
 
 /**
@@ -28,7 +35,7 @@ export function useLoaded<T>(key: string | null, load: () => Promise<T>, working
     const started = Date.now()
     const run = async () => {
       try {
-        const value = await latest.current.load()
+        const value = await (coming.get(key) as Promise<T> | undefined ?? latest.current.load())
         if (stopped) return
         busy = latest.current.working(value)
         remember(key, value)

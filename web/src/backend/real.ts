@@ -4,6 +4,8 @@ import { Problem, type Backend } from './backend'
 
 const offline: ApiError = { code: 'SERVICE_UNAVAILABLE', message: 'We could not reach StatementSense. Check your internet and try again.', retryable: true }
 
+const ourSide: ApiError = { code: 'SERVICE_UNAVAILABLE', message: 'Something went wrong on our side. Please try again in a minute.', retryable: true }
+
 export function realBackend(signIn: SignIn): Backend {
   async function ask<T>(method: string, path: string, body?: unknown): Promise<T> {
     const token = await signIn.token()
@@ -11,13 +13,13 @@ export function realBackend(signIn: SignIn): Backend {
     try {
       response = await fetch(`/api${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body),
         headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body !== undefined && { 'content-type': 'application/json' }) } })
-    } catch { throw new Problem(offline) }
+    } catch { throw new Problem(offline, true) }
     if (response.status === 204) return undefined as T
     const answer = await response.json().catch(() => null)
     if (response.ok && answer !== null) return answer as T
     const error = answer as ApiError | null
     if (error?.code === 'NOT_SIGNED_IN') await signIn.signOut().catch(() => {}) // shows the sign-in page
-    throw new Problem(typeof error?.message === 'string' ? error : offline)
+    throw new Problem(typeof error?.message === 'string' ? error : ourSide)
   }
   const at = encodeURIComponent
   return {
@@ -38,6 +40,7 @@ export function realBackend(signIn: SignIn): Backend {
       return all
     },
     report: id => ask('GET', `/reports/${at(id)}`),
+    deleteReport: id => ask('DELETE', `/reports/${at(id)}`),
     reportPage: id => ask('GET', `/reports/${at(id)}/page`),
     pdf: async id => (await ask<ReportPdf>('GET', `/reports/${at(id)}/pdf`)).url,
     async startReport(files, workspaceId, requestKey, sent) {
