@@ -54,7 +54,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | What we tried | What happens | |
 |---|---|---|
 | Pay clicked 10 times at once | 1 payment, 1 link, credits added once | PASS |
-| The browser sends its own price or "paid" | Ignored: ₹50 a credit, and only Razorpay's answer counts | PASS |
+| The browser sends its own price or "paid" | Ignored: ₹49 a credit, and only Razorpay's answer counts | PASS |
 | Coming back with a made-up "paid" address | No credits | PASS |
 | Paid too little | No credits | PASS |
 | 0, 1.5, "2" or 101 credits | Refused | PASS |

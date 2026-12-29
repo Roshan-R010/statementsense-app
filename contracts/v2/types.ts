@@ -60,7 +60,7 @@ export interface Account {
   name: string; // may be "" : then show the email
   email: string;
   credits: { available: number; held: number };
-  creditPricePaise: number; // 5000 = Rs 50
+  creditPricePaise: number; // 4900 = Rs 49
 }
 
 export interface Workspace {
