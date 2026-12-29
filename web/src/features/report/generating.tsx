@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Report, ReportStatus } from '../../../../contracts/v2/types'
+import { notStarted } from './waiting'
 import './generating.css'
 
 // The backend tells the step, not a percentage. The number is an estimate from the step and the time since the upload:
@@ -27,12 +28,13 @@ export default function Generating({ report, onBack, onList }: { report: Report,
 
   return <section className="generating" aria-labelledby="generating-title">
     <div className="page-crumbs"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
-    <div className="generating-card">
+    {notStarted(report) ? <div className="generating-card report-note" role="status"><h1 id="generating-title">Your report has not started yet</h1><p>This is taking longer than usual. It will start by itself.</p></div>
+    : <div className="generating-card">
       <div className="generating-head"><h1 id="generating-title">Generating your report</h1><span role="status">{label}</span></div>
       <Dots/>
       <div className="generating-progress"><div className="generating-bar" role="progressbar" aria-labelledby="generating-title" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><i style={{ width: `${percent}%` }}/></div><strong>{percent}%</strong></div>
-    </div>
-    <p>You can leave this page. Your files are deleted as soon as the report is ready.</p>
+    </div>}
+    <p>You can leave this page.</p>
   </section>
 }
 

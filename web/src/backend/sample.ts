@@ -33,6 +33,11 @@ export function sampleBackend(): Backend {
     deleteWorkspace: async id => { spaces = spaces.filter(item => item.id !== id); all = all.filter(item => item.workspaceId !== id) },
     reports: async id => { space(id); return all.filter(item => item.workspaceId === id).map(named) },
     report: async id => find(id),
+    deleteReport: async id => {
+      const { workspaceId } = find(id)
+      all = all.filter(item => item.id !== id)
+      spaces = spaces.map(item => item.id === workspaceId ? { ...item, reportCount: item.reportCount - 1 } : item)
+    },
     reportPage: async id => {
       const report = find(id)
       if (report.status !== 'ready' && report.status !== 'ready_check' && report.status !== 'ready_suspicious') throw new Problem(errors.NOT_FOUND)

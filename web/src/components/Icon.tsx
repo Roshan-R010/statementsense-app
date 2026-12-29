@@ -1,4 +1,4 @@
-type IconName = 'document' | 'grid' | 'card' | 'settings' | 'upload' | 'close' | 'file' | 'chart' | 'enter' | 'mail' | 'lock' | 'download'
+export type IconName = 'document' | 'grid' | 'card' | 'settings' | 'upload' | 'close' | 'file' | 'chart' | 'enter' | 'mail' | 'lock' | 'download' | 'dots' | 'down' | 'tick' | 'pen' | 'bin'
 
 const paths: Record<IconName, React.ReactNode> = {
   document: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11.5v5M9.5 14h5"/></>,
@@ -13,6 +13,11 @@ const paths: Record<IconName, React.ReactNode> = {
   mail: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></>,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></>,
   download: <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>,
+  dots: <path d="M5 12h.01M12 12h.01M19 12h.01"/>,
+  down: <path d="m6 9 6 6 6-6"/>,
+  tick: <path d="m5 12.5 4.5 4.5L19 7.5"/>,
+  pen: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Zm9.5-13.5 4 4"/>,
+  bin: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>,
 }
 export function Icon({ name, size = 17 }: { name: IconName, size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>

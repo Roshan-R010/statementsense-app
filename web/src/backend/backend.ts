@@ -6,7 +6,9 @@ import type { Account, ApiError, Page, Payment, Report, ReportPage, StartedPayme
 export class Problem extends Error {
   code: ApiError['code']
   retryable: boolean
-  constructor(error: ApiError) { super(error.message); this.code = error.code; this.retryable = error.retryable }
+  /** No answer came at all: the internet, most often. */
+  unreachable: boolean
+  constructor(error: ApiError, unreachable = false) { super(error.message); this.unreachable = unreachable; this.code = error.code; this.retryable = error.retryable }
 }
 export const problemOf = (e: unknown) => e instanceof Problem ? e : new Problem(errors.SERVICE_UNAVAILABLE)
 
@@ -22,6 +24,8 @@ export interface Backend {
   /** All reports of a workspace, newest first. */
   reports(workspaceId: string): Promise<Report[]>
   report(id: string): Promise<Report>
+  /** For good. A credit that is still held comes back. */
+  deleteReport(id: string): Promise<void>
   reportPage(id: string): Promise<ReportPage>
   /** A link that works for 5 minutes. */
   pdf(id: string): Promise<string | null>

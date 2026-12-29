@@ -26,3 +26,21 @@ DONE: Enlarged the Sample Traders report overview after feedback that it appeare
 
 
 DONE: The report page is rebuilt from the design "Page 3 · Report" of 27 December 2026: Summary, Cashflow, Returns, Recurring, Loans, Parties, Unknown entries, Cheques and Charts, each with its own address (`?section=loans`). The old page is gone. It needs `details` in `contracts/v2/` from branch1: merge that first. Reports made before that show what they have.
+
+DONE: Changed the shared app navigation to the supplied charcoal rail: compact logo, stacked icon and label links, highlighted active icon, bottom Settings, and account initials. The page content and Billing/Settings features stay as they are. `npm run build` passes after installing the latest locked dependencies.
+
+REQUEST for branch1: Set one credit to ₹49 (4900 paise) everywhere. Add a new database migration replacing `public.credit_price_paise()` so both payment amounts and `GET /account` return 4900; do not edit the already applied `0003` migration. Update `contracts/v2/samples.ts` account and sample payment, the price example in `contracts/v2/types.ts`, and price expectations in `db/tests/db.test.mjs` and `api/tests/api.test.mjs` (2 credits: 9800 paise; 3: 14700). Update the ₹50 references in `FRONTEND_BUILD_PLAN.md` and `secure/TESTED.md`, then run payment tests. Billing already reads `account.creditPricePaise` and calculates the Pay total, so branch3 has no price constant to change. This request comes from the user; branch3 ownership rules prevent changing branch1's pricing source.
+
+DONE: One report can be deleted from its workspace, with a question first. Workspaces used last are loaded before they are clicked. A missing month is named instead of "Please check". Reports are kept for 180 days. Needs `problem.missing` in `contracts/v2/` from branch1.
+
+DONE: The shared menu is dark and 248 px wide: logo and name, an icon beside each label, a green icon on the open page, Settings and the account name at the bottom. A 64 px rail came first and was too thin (Roshan, 28 December 2026). The website colours follow the Mint design, a little stronger.
+
+DONE: Inside a workspace, Simple and Detailed show one black chalk box per report: `Open report`, and `Download PDF` and `Delete` in the "..." menu. In Detailed, money in is green and money out black, and the months of all reports line up. Roshan chose it from three designs (28 December 2026).
+
+DONE: One dropdown for the whole website (`web/src/components/Dropdown.tsx`: `Menu` for actions, `Select` to choose one). The chosen files stay when another page is opened (`web/src/features/upload/use-upload.ts`); signing out forgets them.
+
+DONE: The chosen files also stay after a refresh and after paying (`web/src/features/upload/kept.ts`). They are kept in this browser only (IndexedDB, for each tab), and removed once sent or taken away, on signing out, and after an hour. If the tab was closed, they are removed the next time the website is opened. The privacy text should say this.
+
+DONE: A report that waits for more than a minute says "Your report has not started yet" instead of a percentage (`web/src/features/report/waiting.ts`), also in the workspace.
+
+DONE: One error page for everything (`web/src/components/ErrorPage.tsx`): a crashed page, no internet, a problem on our side, a deleted report or workspace, and a wrong address. `LoadError` is for something that did not load, `Guard` catches crashes, and `index.html` has a message for when the website does not start. Small mistakes stay as a line beside the button.

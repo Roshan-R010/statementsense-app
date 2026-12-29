@@ -17,11 +17,10 @@ export default function SignInPage({ onContinue }: { onContinue?: () => void }) 
     <div className="sign-in-card">
       <div className="sign-in-icon"><Icon name="enter" size={24}/></div>
       <h1 id="sign-in-title">{signIn.on ? 'Sign in' : 'Sign in with email'}</h1>
-      <p>Welcome back. Your statements and reports are waiting.</p>
       {signIn.on ? <>
         <button type="button" className="green-button" disabled={busy} onClick={google}>{busy ? 'Opening Google…' : 'Continue with Google'}</button>
         {problem && <p className="error" role="alert">{problem}</p>}
-        <p className="sign-in-new">New to StatementSense? The same button creates your account.</p>
+        <p className="sign-in-new">New here? The same button creates your account.</p>
       </> : <form onSubmit={event => { event.preventDefault(); onContinue?.() }}>
         <label><Icon name="mail" size={18}/><input type="email" aria-label="Email" placeholder="Email" autoComplete="off"/></label>
         <label><Icon name="lock" size={18}/><input type="password" aria-label="Password" placeholder="Password" autoComplete="off"/></label>
