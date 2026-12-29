@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { backend, problemOf, signIn, useLoaded } from '../../backend'
+import { LoadError } from '../../components/ErrorPage'
 import './settings.css'
 
 const WORD = 'DELETE'
@@ -30,9 +31,9 @@ export default function SettingsPage() {
   }
 
   return <section className="content-screen settings-screen" aria-labelledby="settings-title">
-    <div className="page-heading"><div><h1 id="settings-title">Settings</h1><p>Your account and your data.</p></div></div>
+    <div className="page-heading"><div><h1 id="settings-title">Settings</h1><p>Reports are kept for 180 days.</p></div></div>
     {!person.error && !person.value ? <p className="loading-note" role="status">Loading your account…</p>
-      : !person.value ? <div className="state-panel" role="alert"><strong>We could not load your account</strong><p>{person.error?.message}</p><button className="outline-button" onClick={person.reload}>Try again</button></div>
+      : !person.value ? <LoadError problem={person.error!} again={person.reload}/>
       : <>
         <div className="panel"><h2>Account</h2><dl>{name && <div><dt>Name</dt><dd>{name}</dd></div>}<div><dt>Email</dt><dd>{person.value.email}</dd></div></dl><button className="outline-button" disabled={busy} onClick={leave}>Sign out</button></div>
         <div className="panel"><h2>Delete account</h2><p>This deletes your workspaces and reports for good. We keep payment records, without your name.</p>
