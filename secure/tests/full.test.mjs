@@ -128,8 +128,8 @@ test("several files: one report, one credit; one bad file or another bank fails 
   await work();
   const page = await people[0]("GET", `/reports/${ids[0]}/page`);
   assert.deepEqual([page.report.status, page.overview.moneyIn, page.report.accountEnds, page.report.files.map((f) => f.state)], ["ready_check", 950000, ["9012"], ["ok", "ok"]]);
-  assert.match(page.report.problem.short, /do not join up/, "as the PDF says: April does not start where February ended");
-  assert.equal(page.checks.every((c) => c.ok), false);
+  assert.deepEqual([page.report.problem.missing, page.report.problem.short], ["March 2026", "No statement for March 2026."], "nothing is wrong: a month was not given");
+  assert.equal(page.checks.every((c) => c.ok), true);
   assert.deepEqual(page.cashflow.map((m) => [m.month, m.moneyIn]), [["2026-02", 475000], ["2026-03", 0], ["2026-04", 475000]]);
   assert.deepEqual(await credits(people[0]), { available: 0, held: 0 });
   const bad = await people[1]("GET", `/reports/${ids[1]}`);

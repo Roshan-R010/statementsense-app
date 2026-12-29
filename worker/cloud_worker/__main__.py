@@ -70,8 +70,10 @@ class Worker:
             if result["status"].startswith("ready"):
                 path = result["reportPath"] = f"{job['user']}/reports/{job['report']}-{job['attempt']}.pdf"
                 self.store.upload(path, folder / "report.pdf")
-            if not self.store.run("finish_job", **me, p_result=result) and path:
-                self.store.delete([path])  # deleted while we were reading
+            # No: deleted while we were reading. Unless unsure: then our first call may have finished it, and clean_up
+            # removes the PDF if no report knows it.
+            if not self.store.run("finish_job", **me, p_result=result) and path and not self.store.unsure:
+                self.store.delete([path])
             log.info("job %s: %s", job["job"], result["status"])
         return True
 

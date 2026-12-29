@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -13,6 +14,7 @@ from conftest import ANALYSER, HERE
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
+from cloud_worker import store as store_file
 from cloud_worker import turn
 from cloud_worker.__main__ import Worker
 from cloud_worker.store import Store
@@ -24,6 +26,8 @@ ROWS = [("01/02/2026", "OPENING BALANCE", "", "", "10,000.00"), ("03/02/2026", "
 
 
 class FakeStore:
+    unsure = False
+
     def __init__(self, file=b"x", sealed=None, wanted=True, alive=True, spent=0):
         self.file, self.wanted, self.alive = file, wanted, alive
         self.jobs = [{"job": "j1", "attempt": 1, "report": "r1", "user": "u1", "aiPaiseToday": spent,
@@ -186,6 +190,109 @@ def test_supabase_unreachable_leaves_the_job_for_another_try():
     with pytest.raises(httpx.ConnectError):
         Worker(store, KEY, Path(ANALYSER)).one()
     assert store.result is None
+
+
+class Supabase(BaseHTTPRequestHandler):
+    calls: list = []
+
+    def answer(self):
+        body = self.rfile.read(int(self.headers.get("content-length") or 0))
+        name = self.path.rsplit("/", 1)[-1]
+        self.calls.append((name, body))
+        reply = json.dumps(FakeStore().jobs[0] if name == "take_job" else True).encode() if "/rpc/" in self.path else b"file"
+        self.send_response(200)
+        self.send_header("content-length", str(len(reply)))
+        self.end_headers()
+        self.wfile.write(reply)
+
+    do_GET = do_POST = do_DELETE = answer
+
+    def log_message(self, *_):
+        pass
+
+
+def test_a_dropped_connection_does_not_lose_the_reading(tmp_path):
+    """A real server that is gone for 14 seconds, in the middle of a reading."""
+    Supabase.calls = []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Supabase)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    store, back = Store(f"http://127.0.0.1:{port}", "k"), []
+    count = tmp_path / "readings"
+
+    def cut():
+        while not count.exists():
+            time.sleep(0.05)
+        server.shutdown()
+        server.server_close()
+        store.http._transport.close()  # the open line is cut too
+        (tmp_path / "cut").touch()
+        time.sleep(14)
+        back.append(ThreadingHTTPServer(("127.0.0.1", port), Supabase))
+        back[0].serve_forever()
+
+    threading.Thread(target=cut, daemon=True).start()
+    code = f"""t = pathlib.Path({str(tmp_path)!r})
+(t / 'readings').open('a').write('x')
+while not (t / 'cut').exists(): time.sleep(0.05)
+(f / 'stage').write_text('building_report'); time.sleep(1)
+(f / 'report.pdf').write_bytes(b'%PDF'); done(status='ready')"""
+    try:
+        assert Worker(store, KEY, ANALYSER, command=child(code)).one()
+    finally:
+        if back:
+            back[0].shutdown()
+            back[0].server_close()
+    assert count.read_text() == "x", "read once"
+    names = [name for name, _ in Supabase.calls]
+    assert names[0] == "take_job" and names[-2:] == ["r1-1.pdf", "finish_job"] and "job_alive" in names
+    assert json.loads(Supabase.calls[-1][1])["p_result"]["status"] == "ready"
+
+
+@pytest.mark.parametrize("lost", [True, False])
+def test_a_finished_report_keeps_its_pdf_when_only_the_answer_was_lost(lost, monkeypatch):
+    monkeypatch.setattr(store_file, "WAIT", 0)
+    seen = []
+
+    def answer(request):
+        name = request.url.path.rsplit("/", 1)[-1]
+        seen.append(name if request.method != "DELETE" else "deleted")
+        if name == "take_job":
+            return httpx.Response(200, json=FakeStore().jobs[0])
+        if name == "finish_job":
+            if lost and seen.count(name) == 1:
+                raise httpx.ReadError("cut after it was saved")
+            return httpx.Response(200, json=False)  # no longer running: finished by our first call, or deleted by the user
+        return httpx.Response(200, json=True)
+
+    store = Store("https://project.example", "k", httpx.MockTransport(answer))
+    assert Worker(store, KEY, ANALYSER, command=child("(f / 'report.pdf').write_bytes(b'%PDF'); done(status='ready')")).one()
+    assert seen.count("finish_job") == (2 if lost else 1)
+    assert ("deleted" in seen) == (not lost)
+
+
+def test_when_supabase_is_tried_again(monkeypatch):
+    monkeypatch.setattr(store_file, "WAIT", 0.05)
+    monkeypatch.setattr(store_file, "PATIENCE", 0.5)
+    seen = []
+
+    def tries(answer, name="job_alive"):
+        seen.clear()
+
+        def reply(request):
+            seen.append(1)
+            if isinstance(answer, Exception):
+                raise answer
+            return httpx.Response(answer)
+        with pytest.raises(httpx.HTTPError):
+            Store("https://project.example", "k", httpx.MockTransport(reply)).run(name)
+        return len(seen)
+
+    started = time.monotonic()
+    assert tries(httpx.ConnectError("down")) > 1 and tries(503) > 1
+    assert time.monotonic() - started < 5, "it gives up in the end"
+    assert tries(400) == 1, "a refusal stays a refusal"
+    assert tries(httpx.ReadError("cut"), "take_job") == 1, "or it would take a second job"
 
 
 def test_what_is_sent_to_supabase(tmp_path):

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { startDatabase } from "./start.mjs";
 
@@ -303,7 +304,24 @@ test("jobs: taken once each; a silent one is tried again once, then the credit i
   assert.deepEqual([(await get(p, s.id)).status, await balance(p)], ["failed", { available: 1, held: 0 }]);
 });
 
-test("cleaning: old files, passwords that never came, 30-day reports, abandoned uploads", async () => {
+test("a report is kept for 180 days, also one made when it was 30", async () => {
+  const p = await person(3);
+  const s = await made(p);
+  const gone = await made(p);
+  const days = async (db, id) => (await db.query("select round(extract(epoch from report_removed_at - now()) / 86400)::integer d from statements where id = $1", [id])).rows[0].d;
+  assert.equal(await days(pool, s.id), 180);
+  const db = await admin.connect();
+  try {
+    await db.query("begin");
+    await db.query("update statements set report_removed_at = now() + interval '20 days' where id = $1", [s.id]);
+    await db.query("update statements set report_removed_at = now() - interval '1 day' where id = $1", [gone.id]);
+    await db.query(readFileSync(new URL("../migrations/0007_reports_for_180_days.sql", import.meta.url), "utf8"));
+    assert.equal(await days(db, s.id), 170, "made 10 days ago");
+    assert.equal(await days(db, gone.id), -1, "one that is over does not come back");
+  } finally { await db.query("rollback"); db.release(); }
+});
+
+test("cleaning: old files, passwords that never came, reports past their time, abandoned uploads", async () => {
   const p = await person(5);
   const locked = await queued(p);
   await work({ status: "needs_password" });
