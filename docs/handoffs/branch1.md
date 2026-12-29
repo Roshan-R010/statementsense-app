@@ -3,6 +3,9 @@
 Newest first. Only branch1 edits this file.
 Start each line with DONE, WAITING or REQUEST, then the step.
 
+- DONE: `problem.missing` names the days no statement was given for ("April 2026"): nothing is wrong then. That month has `noStatement` in `cashflow` and no average counts it. It needs the new code in `Analyser` (combine.Gap): update `worker/ANALYSER_COMMIT` when that is committed.
+- DONE: reports are kept for 180 days, not 30 (Roshan, 27 December 2026). Uploaded statements still go as soon as the report is ready.
+- DONE: the worker keeps trying for a minute when the connection to Supabase drops, so a reading is not lost. Tested by cutting a real connection for 14 seconds.
 - DONE: one credit costs ₹49 (branch3 asked, 28 December 2026). Only `credit_price_paise()` sets the price: `0008_credit_costs_49.sql`. Payments already started keep their amount. WAITING: apply `0008` to the real database. `0007` (180 days) comes in the next pull request of branch1.
 - DONE: `ReportPage` has `details`: every list of the PDF, for the report design of 27 December 2026. Flags have a `section` and shorter sentences. The database and the API did not change. The worker needs the new code.
 - DONE: one report is made from 1 to 6 statements of one bank, chosen together on the main page. 1 credit = 1 report. One file fails: all fail. The billing design's text "One credit reads one statement" is out of date.
