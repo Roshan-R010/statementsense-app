@@ -12,7 +12,7 @@ export type ReportStatus =
   | "ready_check" // ready, with something to check by hand. Never call this suspicious
   | "ready_suspicious" // ready, but the statement's own numbers do not add up
   | "failed" // see error. The credit was returned
-  | "removed"; // the report passed its 30 days
+  | "removed"; // the report passed its 180 days
 
 /** These have a report to open and download. */
 export const HAS_REPORT: readonly ReportStatus[] = ["ready", "ready_check", "ready_suspicious"];
@@ -60,7 +60,7 @@ export interface Account {
   name: string; // may be "" : then show the email
   email: string;
   credits: { available: number; held: number };
-  creditPricePaise: number; // 5000 = Rs 50
+  creditPricePaise: number; // 4900 = Rs 49
 }
 
 export interface Workspace {
@@ -83,6 +83,7 @@ export interface Problem {
   kind: "check" | "suspicious"; // "check" is never called suspicious
   entries: number; // how many do not add up. 0: a total, the opening balance, or where two statements join
   checked: number;
+  missing?: string; // nothing is wrong, but no statement was given for these days: "April 2026"
   short: string; // "19 Nov is off by ₹590. Check it by hand."
   long: string; // "1 of 857 entries does not add up: page 3, 19 Nov, gap of ₹590."
   places: { fileName: string; page: number; date: string; description: string; shouldBe: number; printed: number | null; gap: number | null }[]; // first 50
@@ -131,7 +132,8 @@ export interface ReportPage {
     closingBalance: number | null;
     worthALook: { level: FlagLevel; text: string; section?: FlagSection }[]; // the flags. section: where to read more
   };
-  cashflow: (Month & { averageBalance: number | null; entriesIn: number; entriesOut: number; returns: number })[];
+  cashflow: (Month & { averageBalance: number | null; entriesIn: number; entriesOut: number; returns: number;
+    noStatement?: true })[]; // no statement covers this month: its zeros are unknown, so leave it out of averages
   loansAndReturns: {
     loans: { lender: string; type: string; emi: number | null; paid: number; received: number; payments: number; missedMonths: string[] }[];
     returns: { date: string; chequeNo: string; amount: number; reason: string; direction: string }[];

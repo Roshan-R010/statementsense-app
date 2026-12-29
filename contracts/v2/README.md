@@ -59,7 +59,7 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 | `GET /api/reports/:id` | | `Report` |
 | `POST /api/reports/:id/password` | `GivePassword` | `Report` |
 | `POST /api/reports/:id/retry` | | `Report`. Only when `error.retryable` |
-| `DELETE /api/reports/:id` | | nothing |
+| `DELETE /api/reports/:id` | | nothing. Ask first. A held credit comes back; a spent one does not |
 | `GET /api/reports/:id/page` | | `ReportPage` |
 | `GET /api/reports/:id/pdf` | | `ReportPdf`: a link that works for 5 minutes |
 | `GET /api/credits` | `?cursor=` | `Page<CreditTransaction>` |
@@ -92,9 +92,9 @@ No credits: step 2 or 4 answers `INSUFFICIENT_CREDITS`. Offer **Buy credits**. A
 
 ## Report page
 
-`GET /api/reports/:id/page` has the main numbers in `overview`, `cashflow` and `checks`, and every list of the PDF in `details`. Reports made before 27 December 2026 have no `details`: show what `cashflow`, `loansAndReturns` and `parties` hold. A flag's `section` says where to read more. The red box is `report.problem`; **Show entry** opens `problem.places`. For kind `check`, never use the word suspicious.
+`GET /api/reports/:id/page` has the main numbers in `overview`, `cashflow` and `checks`, and every list of the PDF in `details`. Reports made before 27 December 2026 have no `details`: show what `cashflow`, `loansAndReturns` and `parties` hold. A flag's `section` says where to read more. The red box is `report.problem`; **Show entry** opens `problem.places`. For kind `check`, never use the word suspicious. With `problem.missing` nothing is wrong: say which statement is missing. That month has `noStatement` in `cashflow`: leave it out of averages.
 
-After 30 days the status is `removed`: the PDF and all its numbers are gone. Only the file names, bank, dates and entry count stay.
+After 180 days the status is `removed`: the PDF and all its numbers are gone. Only the file names, bank, dates and entry count stay.
 
 ## Buying credits
 

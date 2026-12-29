@@ -95,6 +95,22 @@ def test_statements_that_do_not_join_are_not_called_ready():
     assert "suspicious" not in str(r).lower()
 
 
+def test_a_month_nobody_gave_us_is_named_and_not_called_a_mistake():
+    x = later("1650.50")
+    x.statement.period_from, x.statement.period_to = date(2027, 2, 1), date(2027, 2, 28)
+    x.statement.transactions[0].date = date(2027, 2, 5)
+    two = [loaded("1500", "1300", "1400.50"), x]
+    r = ready([service.FileOutcome(service.OK, "", "", ls) for ls in two], analyse(two))
+    p = r["problem"]
+    assert (r["status"], p["kind"], p["missing"], p["entries"], p["places"]) == ("ready_check", "check", "January 2027", 0, [])
+    assert p["short"] == "No statement for January 2027."
+    assert p["long"] == ("No statement was given for January 2027. The balance went from ₹1,400.50 to ₹1,650.50 in that time, so some entries "
+                         "are not in this report. To include them, make a new report with that statement too.")
+    assert all(c["ok"] for c in r["report"]["checks"])
+    assert [(m["month"], m.get("noStatement"), m["averageBalance"] is None) for m in r["report"]["cashflow"]] == [
+        ("2026-10", None, False), ("2026-11", None, False), ("2026-12", None, False), ("2027-01", True, True), ("2027-02", None, False)]
+
+
 def test_any_other_failed_check_is_shown_too():
     ls = loaded("1500", "1300", "1400.50")
     report = analyse([ls])

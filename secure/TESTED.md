@@ -54,7 +54,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | What we tried | What happens | |
 |---|---|---|
 | Pay clicked 10 times at once | 1 payment, 1 link, credits added once | PASS |
-| The browser sends its own price or "paid" | Ignored: ₹50 a credit, and only Razorpay's answer counts | PASS |
+| The browser sends its own price or "paid" | Ignored: ₹49 a credit, and only Razorpay's answer counts | PASS |
 | Coming back with a made-up "paid" address | No credits | PASS |
 | Paid too little | No credits | PASS |
 | 0, 1.5, "2" or 101 credits | Refused | PASS |
@@ -83,7 +83,7 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | What we checked | Result | |
 |---|---|---|
 | Uploaded file is deleted after the report, or after 24 hours | Yes | PASS, LIVE (after the report) |
-| Report PDF and its numbers are deleted after 30 days | Yes | PASS |
+| Report PDF and its numbers are deleted after 180 days | Yes | PASS |
 | Files sent with an old link, known to no statement | Deleted within about 15 minutes | PASS |
 | The program that opens strangers' files does not get our keys | Yes | PASS |
 | On the server it cannot look them up in the worker itself, or read the bot's folder | Built. Checked by `worker/server/check.sh` and by hand on the server | To do on the server |

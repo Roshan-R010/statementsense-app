@@ -50,11 +50,11 @@ A ticked line is decided by Roshan. For an unticked line, follow it until Roshan
 
 - [x] **Designs.** 26 Dec 2026: "StatementSense theme options.pdf", 8 pages. Roshan sends it to branch2 and branch3. It replaces the earlier screen list.
 - [x] **Workspaces.** 26 Dec 2026: a report can be made from the main page. By default it goes into a new "Workspace 1", "Workspace 2" and so on, which can be renamed. Or the person picks an existing workspace from a dropdown.
-- [x] **What one credit pays for.** 26 Dec 2026: 1 report, made from 1 to 6 statements uploaded together. The billing design says "One credit reads one statement": change that text to "One credit makes one report, from up to 6 statements". ₹50 a credit, from the design.
+- [x] **What one credit pays for.** 26 Dec 2026: 1 report, made from 1 to 6 statements uploaded together. The billing design says "One credit reads one statement": change that text to "One credit makes one report, from up to 6 statements". ₹49 a credit (Roshan, 28 December 2026; the design says ₹50).
 - [x] **Same bank, all or nothing.** 26 Dec 2026: the files of one report must be of one bank. If one file fails, no report is made and the credit comes back.
 - [x] **When a credit is charged.** Held when the file has arrived, charged when the report is ready, returned if it fails.
 - [x] **Free credits for new users.** 1, once for each email address.
-- [x] **Report retention.** 30 days, then the PDF and its numbers are deleted.
+- [x] **Report retention.** 180 days, then the PDF and its numbers are deleted.
 - [ ] **Uploaded file.** Deleted as soon as its report is ready, and after 24 hours at the latest.
 - [x] **One report at a time** for each person, in all workspaces together. 26 Dec 2026.
 - [ ] **Limits.** PDF, XLSX and XLS up to 20 MB. 30 readings a day and 20 uploads an hour for each person.
@@ -88,7 +88,7 @@ A ticked line is decided by Roshan. For an unticked line, follow it until Roshan
 - [ ] A failed file: the reason, that the credit was returned, and **Try again** only when `error.retryable`.
 - [ ] Not enough credits: keep the chosen file and offer **Buy credits**.
 - [ ] Another report is still being made: keep the chosen file and say so.
-- [ ] A report removed after 30 days, and the removal date before that.
+- [ ] A report removed after 180 days, and the removal date before that.
 - [ ] A new layout: "Learning this layout", which can take about 5 minutes.
 - [ ] Say "PDF or Excel", not only "PDF".
 - [ ] Empty, loading, error and not-found states, and a phone layout, for every page.

@@ -32,7 +32,7 @@ def failed_checks(loaded: list, report) -> dict | None:
     """Every statement adds up by itself, but a check of the whole report failed. The PDF is red then, so we say it too."""
     names = [c for c in report.checks if not c.ok]
     if not names:
-        return None
+        return missing(loaded, report)
     joins = [(acc, b) for acc, v in report.account_checks for b in v.breaks]
     lines = [f"Account ending {acc.account_no[-4:] or '?'}: {day(date.fromisoformat(b.date))} " + (
         "has no balance to compare." if b.printed is None else
@@ -44,6 +44,16 @@ def failed_checks(loaded: list, report) -> dict | None:
     return {"kind": "check", "entries": 0, "checked": sum(ls.check.rows_checked for ls in loaded),
             "short": "Some totals do not match. Check them by hand." if others else "The statements do not join up. Check them by hand.",
             "long": " ".join(lines), "places": []}
+
+
+def missing(loaded: list, report) -> dict | None:
+    """Nothing is wrong, but the account was used in days that no statement covers."""
+    if not report.missing:
+        return None
+    when = ", ".join(gap.when for _, gap in report.missing)
+    return {"kind": "check", "entries": 0, "checked": sum(ls.check.rows_checked for ls in loaded), "missing": when,
+            "short": f"No statement for {when}.", "places": [],
+            "long": " ".join([*report.missing_lines, "To include them, make a new report with that statement too."])}
 
 
 def problem(loaded: list, report) -> dict | None:
@@ -114,7 +124,7 @@ def ready(outcomes: list, report) -> dict:
             "closingBalance": paise(only.transactions[-1].balance) if only and only.transactions else None,
             "worthALook": flags(report.flags[repeats:]),
         },
-        "cashflow": [{**row, "averageBalance": paise(m.avg_balance), "entriesIn": int(m.cr_entries),
+        "cashflow": [{**row, **({"noStatement": True} if m.missing else {}), "averageBalance": None if m.missing else paise(m.avg_balance), "entriesIn": int(m.cr_entries),
                       "entriesOut": int(m.dr_entries), "returns": m.returns or 0}
                      for row, m in zip(months, report.cashflow.months, strict=True)],
         "loansAndReturns": {

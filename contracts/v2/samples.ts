@@ -26,7 +26,7 @@ export const errors: Record<ErrorCode, ApiError> = {
 };
 
 export const account: Account = {
-  id: "usr_1", name: "Asha Example", email: "asha@example.com", credits: { available: 8, held: 1 }, creditPricePaise: 5000,
+  id: "usr_1", name: "Asha Example", email: "asha@example.com", credits: { available: 8, held: 1 }, creditPricePaise: 4900,
 };
 export const newAccount: Account = { ...account, credits: { available: 1, held: 0 } };
 export const accountWithoutCredits: Account = { ...account, credits: { available: 0, held: 0 } };
@@ -106,7 +106,7 @@ export const creditTransactions: Record<CreditType, CreditTransaction> = {
   refund: credit("refund", -10, { paymentId: "pay_refunded" }),
 };
 
-const payment = (status: PaymentStatus): Payment => ({ id: `pay_${status}`, credits: 1, amountPaise: 5000, status, createdAt: "2026-12-26T09:00:00Z" });
+const payment = (status: PaymentStatus): Payment => ({ id: `pay_${status}`, credits: 1, amountPaise: 4900, status, createdAt: "2026-12-26T09:00:00Z" });
 export const payments: Record<PaymentStatus, Payment> = {
   pending: payment("pending"), paid: payment("paid"), failed: payment("failed"), cancelled: payment("cancelled"), refunded: payment("refunded"),
 };
