@@ -8,20 +8,26 @@ import { createApp } from "../src/app.ts";
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const SECRET = "sb_secret_test";
 const env = { SUPABASE_URL: "https://project.example", SUPABASE_SECRET_KEY: SECRET,
-  APP_URL: "https://app.example", RAZORPAY_KEY_ID: "rzp_test_1", RAZORPAY_KEY_SECRET: "rzp_secret",
+  APP_URL: "https://app.example", RAZORPAY_KEY_ID: "rzp_test_1", RAZORPAY_KEY_SECRET: "rzp_secret", RESEND_API_KEY: "re_test", EMAIL_FROM: "StatementSense <hello@app.example>",
   WORKER_PUBLIC_KEY: keys.publicKey.export({ type: "spki", format: "der" }).toString("base64") };
 const json = (body, status = 200) => new Response(body === undefined ? null : JSON.stringify(body), { status });
-let database, pool, admin, stored, down, links, razorpayDown;
+let emails, emailDown, signedIn, database, pool, admin, stored, down, links, razorpayDown;
 
 async function supabase(url, { method, headers, body }) {
   if (down) throw new TypeError("fetch failed");
   const { pathname, hostname } = new URL(url);
   if (hostname === "api.razorpay.com") return razorpay(pathname, method, headers, body);
+  if (hostname === "api.resend.com") {
+    assert.deepEqual([pathname, headers.authorization, headers.apikey], ["/emails", "Bearer re_test", undefined]);
+    if (emailDown) return emailDown();
+    emails.set(headers["idempotency-key"], JSON.parse(body));  // as Resend: one key, one email
+    return json({ id: "1" });
+  }
   assert.equal(headers.apikey, SECRET);
   assert.ok(!(headers.authorization ?? "").includes(SECRET), "the secret key never goes in Authorization");
   if (pathname === "/auth/v1/user") {
     const id = headers.authorization.replace("Bearer token-", "");
-    return (await admin.query("select 1 from auth.users where id::text = $1", [id])).rowCount ? json({ id }) : json({ msg: "bad jwt" }, 403);
+    return (await admin.query("select 1 from auth.users where id::text = $1", [id])).rowCount ? json({ id, email: `${id}@example.com`, ...signedIn }) : json({ msg: "bad jwt" }, 403);
   }
   if (pathname.startsWith("/rest/v1/rpc/")) {
     const args = Object.entries(JSON.parse(body));
@@ -61,7 +67,7 @@ const app = createApp(supabase);
 
 before(async () => { database = await startDatabase(); ({ pool, admin } = database); });
 after(() => database?.stop());
-beforeEach(() => { stored = new Map(); links = new Map(); down = razorpayDown = false; });
+beforeEach(() => { emails = new Map(); emailDown = null; signedIn = {}; stored = new Map(); links = new Map(); down = razorpayDown = false; });
 
 async function person() {
   const id = randomUUID();
@@ -339,4 +345,26 @@ test("too many requests a minute from one address: refused before anything is as
   const r = await quiet.request("/api/account", { headers: { "cf-connecting-ip": "203.0.113.7", authorization: "Bearer x" } }, { LIMITER });
   const { code, message } = await r.json();
   assert.deepEqual([r.status, code, message, asked], [429, "RATE_LIMITED", "Too many requests. Wait a minute and try again.", ["203.0.113.7"]]);
+});
+
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+test("one email for each sign-in: a welcome first, then a notice", async () => {
+  const p = await person();
+  signedIn = { created_at: ago(2000), last_sign_in_at: ago(1000) };
+  for (let i = 0; i < 3; i++) assert.equal((await p.call("GET", "/account")).status, 200);
+  signedIn = { created_at: ago(9e8), last_sign_in_at: ago(36e5) };
+  await p.call("GET", "/account");
+  assert.equal(emails.size, 1, "a sign-in of an hour ago gets none");
+  signedIn.last_sign_in_at = ago(500);
+  await p.call("GET", "/account"); await p.call("GET", "/workspaces");
+  const [welcome, notice, ...more] = [...emails.values()];
+  assert.deepEqual([welcome.subject, notice.subject, more.length], ["Welcome to StatementSense", "New sign-in to StatementSense", 0]);
+  assert.deepEqual([notice.to, notice.from], [[`${p.id}@example.com`], "StatementSense <hello@app.example>"]);
+  assert.match(notice.text, /India time[\s\S]*https:\/\/app\.example/);
+});
+test("no email possible: signing in still works", async () => {
+  const p = await person();
+  signedIn = { created_at: ago(2000), last_sign_in_at: ago(1000) };
+  for (emailDown of [() => json({ message: "no" }, 403), () => { throw new TypeError("fetch failed"); }])
+    assert.equal((await p.call("GET", "/account")).status, 200);
 });

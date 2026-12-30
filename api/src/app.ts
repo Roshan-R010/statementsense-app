@@ -3,10 +3,11 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { LIMITS, PLANS } from "../../contracts/v2/types.ts";
 import type { Account, CreditTransaction, Page, Payment, Report, ReportPage, ReportPdf, StartedPayment, StartedReport, Workspace } from "../../contracts/v2/types.ts";
+import { signInEmail } from "./email.ts";
 import { apiError, isCode, Refused } from "./errors.ts";
 import { Razorpay } from "./razorpay.ts";
 import { DOWNLOAD_SECONDS, Supabase } from "./supabase.ts";
-import type { Env } from "./supabase.ts";
+import type { Env, Person } from "./supabase.ts";
 
 type Row<T> = Omit<T, "error"> & { error: string | null }; // from the database: the error is only a code
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -45,7 +46,7 @@ async function body(request: { json(): Promise<unknown> }): Promise<Record<strin
 }
 
 export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
-  const app = new Hono<{ Bindings: Env; Variables: { db: Supabase; user: string } }>().basePath("/api");
+  const app = new Hono<{ Bindings: Env; Variables: { db: Supabase; user: string; person: Person } }>().basePath("/api");
 
   app.onError((e, c) => {
     const refused = e instanceof Refused ? e : new Refused("SERVICE_UNAVAILABLE");
@@ -64,7 +65,9 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     const token = /^Bearer ([\w.~+/=-]+)$/.exec(c.req.header("authorization") ?? "")?.[1];
     if (!token) throw new Refused("NOT_SIGNED_IN");
     const db = new Supabase(c.env, send);
-    c.set("user", await db.user(token));
+    const person = await db.user(token);
+    c.set("person", person);
+    c.set("user", person.id);
     c.set("db", db);
     await next();
   });
@@ -84,6 +87,8 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   app.get("/account", async (c) => {
     const read = () => c.var.db.run<Account & { unsettled: { id: string; linkId: string }[] }>("api_account", { p_user: c.var.user });
     let got = await read();
+    const email = signInEmail(c.env, c.var.person, send);
+    try { c.executionCtx.waitUntil(email); } catch { await email; } // Cloudflare sends it after answering; the tests have no such thing
     // Razorpay being slow or down must not keep anyone out of their account
     if (got.unsettled.length && (await settle(c, got.unsettled).catch(() => false))) got = await read();
     const { unsettled: _, ...account } = got;
