@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend, creditsChanged, problemOf, useLoaded } from '../../backend'
 import { LoadError } from '../../components/ErrorPage'
-import { LIMITS, type Page, type Payment, type PaymentStatus } from '../../../../contracts/v2/types'
+import { PLANS, type Page, type Payment, type PaymentStatus, type PlanId } from '../../../../contracts/v2/types'
+import { keep, kept } from '../upload/kept'
 import './billing.css'
 
 const rupees = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: paise % 100 ? 2 : 0 }).format(paise / 100)
-const credits = (count: number) => `${count} ${count === 1 ? 'credit' : 'credits'}`
+const count = (n: number) => new Intl.NumberFormat('en-IN').format(n)
+const credits = (n: number) => `${count(n)} ${n === 1 ? 'credit' : 'credits'}`
+const nameOf = (id: PlanId) => PLANS.find(plan => plan.id === id)?.name
 const day = (time: string) => new Date(time).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
 
 const statusText: Record<PaymentStatus, string> = { pending: 'Waiting', paid: 'Paid', failed: 'Failed', cancelled: 'Cancelled', refunded: 'Refunded' }
@@ -17,6 +20,7 @@ const results: Record<PaymentStatus, { title: string, text: string }> = {
   cancelled: { title: 'Payment not completed', text: 'You have not been charged. You can try again.' },
   refunded: { title: 'Payment refunded', text: 'The money was sent back to you.' },
 }
+const planAsked = () => PLANS.find(plan => plan.id === new URLSearchParams(window.location.search).get('plan'))?.id // chosen on the landing page
 const paymentId = () => new URLSearchParams(window.location.search).get('payment')
 
 export default function BillingPage() {
@@ -25,14 +29,14 @@ export default function BillingPage() {
   const [returned] = useState(paymentId)
   const back = useLoaded(returned && `payment ${returned}`, () => backend.payment(returned!), item => item.status === 'pending')
   const [more, setMore] = useState<Page<Payment> | null>(null)
-  const [amount, setAmount] = useState('1')
-  const [busy, setBusy] = useState(false)
+  const [wanted] = useState(planAsked)
+  const [waiting, setWaiting] = useState(0) // files chosen already, kept in this browser
+  useEffect(() => { void kept().then(before => setWaiting(before?.files.length ?? 0)) }, [])
+  const [busy, setBusy] = useState<PlanId | 'more' | ''>('')
   const [problem, setProblem] = useState('')
   const [moreProblem, setMoreProblem] = useState('')
-  // The same key when trying the same amount again, so nobody pays twice
-  const request = useRef({ count: 0, key: '' })
-  const count = /^\d+$/.test(amount) ? Number(amount) : 0
-  const valid = count >= 1 && count <= LIMITS.creditsPerPayment
+  // The same key when trying the same plan again, so nobody pays twice
+  const request = useRef<{ plan?: PlanId, key: string }>({ key: '' })
   const list = [...first.value?.items ?? [], ...more?.items ?? []]
   const next = more ? more.nextCursor : first.value?.nextCursor
   const status = back.value?.status
@@ -42,25 +46,32 @@ export default function BillingPage() {
 
   // Back from Razorpay without paying: browsers show the page as it was left, with the button still off
   useEffect(() => {
-    const shown = (event: PageTransitionEvent) => { if (event.persisted) { setBusy(false); request.current = { count: 0, key: '' }; reloadPerson(); reloadPayments() } }
+    const shown = (event: PageTransitionEvent) => { if (event.persisted) { setBusy(''); request.current = { key: '' }; reloadPerson(); reloadPayments() } }
     window.addEventListener('pageshow', shown)
     return () => window.removeEventListener('pageshow', shown)
   }, [reloadPerson, reloadPayments])
 
-  function change(value: string) { setAmount(value); setProblem('') }
-  async function pay() {
-    if (!valid || busy) return
-    setBusy(true); setProblem('')
-    if (request.current.count !== count) request.current = { count, key: crypto.randomUUID() }
-    try { window.location.assign((await backend.startPayment(count, request.current.key)).checkoutUrl) }
-    catch (e) { setProblem(problemOf(e).message); setBusy(false) }
+  async function pay(plan: PlanId) {
+    if (busy) return
+    setBusy(plan); setProblem('')
+    if (request.current.plan !== plan) request.current = { plan, key: crypto.randomUUID() }
+    try { window.location.assign((await backend.startPayment(plan, request.current.key)).checkoutUrl) }
+    catch (e) { setProblem(problemOf(e).message); setBusy('') }
+  }
+  /** Paid: the report of the files that were waiting starts by itself. */
+  async function make() {
+    const before = await kept()
+    if (before) await keep({ ...before, start: true })
+    window.location.assign('/')
   }
   async function showMore() {
     if (!next || busy) return
-    setBusy(true); setMoreProblem('')
+    setBusy('more'); setMoreProblem('')
     try { const page = await backend.payments(next); setMore({ items: [...more?.items ?? [], ...page.items], nextCursor: page.nextCursor }) }
-    catch (e) { setMoreProblem(problemOf(e).message) } finally { setBusy(false) }
+    catch (e) { setMoreProblem(problemOf(e).message) } finally { setBusy('') }
   }
+  const running = person.value?.plan
+  const singles = person.value?.singles
   const failed = person.error || first.error
   const again = useCallback(() => { reloadPerson(); reloadPayments() }, [reloadPerson, reloadPayments])
 
@@ -69,20 +80,23 @@ export default function BillingPage() {
     {!failed && (!person.value || !first.value) ? <p className="loading-note" id="billing-title" role="status">Loading your credits and payments…</p>
       : failed || !person.value ? <LoadError problem={failed!} also="Your credits are safe." again={again}/>
       : <>
-        {status && <div className={`state-panel payment-result status-${status}`} role="status"><strong>{results[status].title}</strong><p>{results[status].text}</p></div>}
+        {status && <div className={`state-panel payment-result status-${status}`} role="status"><strong>{results[status].title}</strong><p>{results[status].text}</p>{status === 'paid' && <button className="green-button" onClick={make}>{waiting ? 'Generate your report' : 'Make a report'}</button>}</div>}
         {back.error && back.error.code !== 'NOT_FOUND' && <div className="state-panel" role="alert"><strong>We could not check your payment</strong><p>Please do not pay again yet. {back.error.message}</p><button className="outline-button" onClick={back.reload}>Check again</button></div>}
         <div className="billing-top">
-          <div className="billing-balance"><h1 id="billing-title">{credits(person.value.credits.available)} left</h1><p>1 credit = 1 report, {rupees(person.value.creditPricePaise)}</p>{person.value.credits.held > 0 && <p>{credits(person.value.credits.held)} more on hold for a report being made.</p>}</div>
-          <form className="panel buy-panel" onSubmit={event => { event.preventDefault(); void pay() }}>
-            <div className="buy-row"><label htmlFor="credit-count">Credits to buy</label><div className="stepper"><button type="button" className="outline-button" aria-label="One less" disabled={count <= 1} onClick={() => change(String(Math.min(count, LIMITS.creditsPerPayment + 1) - 1))}>−</button><input id="credit-count" inputMode="numeric" autoComplete="off" maxLength={3} value={amount} onChange={event => change(event.target.value)} aria-invalid={!valid} aria-describedby="buy-message"/><button type="button" className="outline-button" aria-label="One more" disabled={count >= LIMITS.creditsPerPayment} onClick={() => change(String(count + 1))}>+</button></div></div>
-            <button type="submit" className="green-button" disabled={!valid || busy}>{valid ? `Pay ${rupees(count * person.value.creditPricePaise)}` : 'Pay'}</button>
-            <p id="buy-message" className="buy-message" role="status">{!valid ? `Choose 1 to ${LIMITS.creditsPerPayment} credits.` : problem}</p>
-          </form>
+          <div className="billing-balance"><h1 id="billing-title">{credits(person.value.credits.available)} left</h1><p>1 credit = 1 report</p>{waiting > 0 && person.value.credits.available === 0 && <p><b>Your {waiting === 1 ? 'statement is' : `${waiting} statements are`} ready.</b> Choose a plan to get the report.</p>}{running && <p><b>{nameOf(running.id)}</b>: {credits(running.left)} until {day(running.endsAt)}</p>}{singles && <p><b>{singles.left === 1 ? 'Single report' : 'Single reports'}</b>: {credits(singles.left)}{singles.left > 1 ? ', the first one' : ''} until {day(singles.endsAt)}</p>}{person.value.credits.held > 0 && <p>{credits(person.value.credits.held)} more on hold for a report being made.</p>}</div>
         </div>
+        <ul className="plan-list">{PLANS.map(plan => <li key={plan.id} className={plan.id === wanted ? 'wanted' : ''}>
+          <h2>{plan.name}{plan.id === 'pro' && <em>★ Popular</em>}</h2>
+          <p className="plan-price">{rupees(plan.pricePaise)}</p>
+          <p>{plan.reports} {plan.reports === 1 ? 'report' : 'reports'} · {plan.days} days</p>
+          <button type="button" className={plan.id === (wanted ?? 'pro') ? 'green-button' : 'outline-button'} aria-label={`Buy ${plan.name}`} autoFocus={plan.id === wanted} disabled={busy !== ''} onClick={() => pay(plan.id)}>{busy === plan.id ? 'Opening…' : 'Buy'}</button>
+        </li>)}</ul>
+        {problem && <p className="error buy-problem" role="alert">{problem}</p>}
+        {running && <p className="plan-note">Buying a plan now starts a new 30 days{running.left > 0 && `, and your ${count(running.left)} unused ${running.left === 1 ? 'credit moves' : 'credits move'} into it`}.</p>}
         <h2 className="payments-title">Past payments</h2>
         {list.length === 0 ? <p className="no-payments">No payments yet</p>
-          : <ul className="payment-list">{list.map(item => <li key={item.id}><time dateTime={item.createdAt}>{day(item.createdAt)}</time><span>{credits(item.credits)}</span>{item.status !== 'paid' && <span className={`status-pill status-${item.status}`}>{statusText[item.status]}</span>}<strong>{rupees(item.amountPaise)}</strong></li>)}</ul>}
-        {next && <button className="outline-button" disabled={busy} onClick={showMore}>Show more</button>}
+          : <ul className="payment-list">{list.map(item => <li key={item.id}><time dateTime={item.createdAt}>{day(item.createdAt)}</time><span>{item.plan && item.plan !== 'single' ? `${nameOf(item.plan)} · ${credits(item.credits)}` : credits(item.credits)}</span>{item.status !== 'paid' && <span className={`status-pill status-${item.status}`}>{statusText[item.status]}</span>}<strong>{rupees(item.amountPaise)}</strong></li>)}</ul>}
+        {next && <button className="outline-button" disabled={busy !== ''} onClick={showMore}>Show more</button>}
         {moreProblem && <p className="error" role="alert">{moreProblem}</p>}
       </>}
   </section>
