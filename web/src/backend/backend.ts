@@ -29,8 +29,8 @@ export interface Backend {
   reportPage(id: string): Promise<ReportPage>
   /** A link that works for 5 minutes. */
   pdf(id: string): Promise<string | null>
-  /** Sends the files and puts the report in the queue. Repeat with the same requestKey: nothing is made twice. */
-  startReport(files: File[], workspaceId: string | null, requestKey: string, sent: (files: number) => void): Promise<Report>
+  /** Sends the files and puts the report in the queue. passwords: one for each file, null for an open one. Repeat with the same requestKey: nothing is made twice. */
+  startReport(files: File[], passwords: (string | null)[], workspaceId: string | null, requestKey: string, sent: (files: number) => void): Promise<Report>
   givePassword(id: string, fileId: string, password: string): Promise<Report>
   retry(id: string): Promise<Report>
   payments(cursor?: string): Promise<Page<Payment>>

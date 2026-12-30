@@ -44,3 +44,9 @@ DONE: The chosen files also stay after a refresh and after paying (`web/src/feat
 DONE: A report that waits for more than a minute says "Your report has not started yet" instead of a percentage (`web/src/features/report/waiting.ts`), also in the workspace.
 
 DONE: One error page for everything (`web/src/components/ErrorPage.tsx`): a crashed page, no internet, a problem on our side, a deleted report or workspace, and a wrong address. `LoadError` is for something that did not load, `Guard` catches crashes, and `index.html` has a message for when the website does not start. Small mistakes stay as a line beside the button.
+
+DONE: The upload box and the box to buy credits have the black chalk line of the workspace boxes. The small line under each report title is gone, and "Cheques" is called "Cheque wise" (Roshan, 29 December 2026).
+
+DONE: A locked file asks for its password on the upload page, as soon as it is chosen (`web/src/features/upload/locked.ts`, `use-locks.ts`; Roshan, 29 December 2026). The browser tries the password itself (PDF with `pdfjs-dist`, Excel with our own check). One that works is tried on all the other files. Passwords stay in the memory of the page only. An old locked .xls cannot be tried here: the report maker does. Needs `FilesArrived` from branch1.
+
+DONE: Back from Google without signing in: the button works again. A file dropped beside the upload box no longer makes the browser leave the website. Escape and a click outside close the rename and delete boxes of a workspace (30 December 2026).

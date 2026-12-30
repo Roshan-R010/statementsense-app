@@ -7,20 +7,20 @@ import './report.css'
 
 export type SectionName = 'summary' | 'recurring' | 'cheques' | 'charts' | FlagSection
 export type SectionProps = { page: ReportPage, details: ReportDetails, old: boolean, filled: SectionName[], open: (section: SectionName) => void }
-type Section = { menu: string, title?: string, about?: string, show: (props: SectionProps) => React.ReactNode, count?: (details: ReportDetails) => number, has?: (details: ReportDetails, page: ReportPage) => boolean }
+type Section = { menu: string, title?: string, show: (props: SectionProps) => React.ReactNode, count?: (details: ReportDetails) => number, has?: (details: ReportDetails, page: ReportPage) => boolean }
 
 // A section with nothing in it is left out of the menu. has: when the count alone does not say so
 const sections: Record<SectionName, Section> = {
   summary: { menu: 'Summary', show: Summary },
-  cashflow: { menu: 'Cashflow', about: 'Month by month, amounts in ₹', show: Cashflow, has: (_, page) => page.cashflow.length > 0 },
-  returns: { menu: 'Returns', title: 'Cheque and ECS returns', about: 'Payments that bounced, amounts in ₹', show: Returns, count: item => item.returns.length, has: item => item.returns.length + item.sentBack.length > 0 },
-  recurring: { menu: 'Recurring', title: 'Recurring payments', about: 'Parties paid again and again, biggest first', show: Recurring, count: item => item.recurring.length },
-  loans: { menu: 'Loans', about: 'Grouped by lender, amounts in ₹', show: Loans, count: item => item.loans.length },
-  parties: { menu: 'Parties', about: 'Who paid in and who was paid, amounts in ₹', show: Parties, has: (item, page) => item.partiesByMonth.length + page.parties.paidIn.length + page.parties.paidOut.length > 0 },
-  unknown: { menu: 'Unknown entries', about: 'The bank gives no party name for these, amounts in ₹', show: Unknown, count: item => item.unknown.entries },
-  cheques: { menu: 'Cheques', about: 'In cheque number order, amounts in ₹', show: Cheques, count: item => item.cheques.issued.length + item.cheques.deposited.length,
+  cashflow: { menu: 'Cashflow', show: Cashflow, has: (_, page) => page.cashflow.length > 0 },
+  returns: { menu: 'Returns', title: 'Cheque and ECS returns', show: Returns, count: item => item.returns.length, has: item => item.returns.length + item.sentBack.length > 0 },
+  recurring: { menu: 'Recurring', title: 'Recurring payments', show: Recurring, count: item => item.recurring.length },
+  loans: { menu: 'Loans', show: Loans, count: item => item.loans.length },
+  parties: { menu: 'Parties', show: Parties, has: (item, page) => item.partiesByMonth.length + page.parties.paidIn.length + page.parties.paidOut.length > 0 },
+  unknown: { menu: 'Unknown entries', show: Unknown, count: item => item.unknown.entries },
+  cheques: { menu: 'Cheque wise', show: Cheques, count: item => item.cheques.issued.length + item.cheques.deposited.length,
     has: item => item.cheques.issued.length + item.cheques.deposited.length + item.cheques.returned.length > 0 },
-  charts: { menu: 'Charts', about: 'The same numbers, drawn', show: Charts, has: (_, page) => page.cashflow.length > 0 },
+  charts: { menu: 'Charts', show: Charts, has: (_, page) => page.cashflow.length > 0 },
 }
 
 /** What an older report does hold, in the new shape. */
@@ -53,7 +53,7 @@ export default function ReportView({ page, onBack, onList }: { page: ReportPage,
     if (next !== name) window.history.pushState({}, '', window.location.pathname + (next === 'summary' ? '' : `?section=${next}`))
     setName(next); window.scrollTo(0, 0)
   }
-  const { menu, title, about, show: Show } = sections[name]
+  const { menu, title, show: Show } = sections[name]
   const ends = report.accountEnds
   const account = [report.bank, ends.length ? `account${ends.length > 1 ? 's' : ''} ending ${ends.join(', ')}` : ''].filter(Boolean).join(', ')
   return <section className="rp" aria-labelledby="report-title">
@@ -64,7 +64,7 @@ export default function ReportView({ page, onBack, onList }: { page: ReportPage,
       return <button key={item} ref={item === name ? chosen : undefined} aria-current={item === name ? 'page' : undefined} onClick={() => open(item)}><span>{menu}</span>{entries ? <small>{entries.toLocaleString('en-IN')}</small> : null}</button>
     })}</nav>
     <div className="rp-panel">
-      <header className="rp-head"><div><h1 id="report-title">{name === 'summary' ? page.title : title ?? menu}</h1><p>{name === 'summary' ? account : about}</p></div>
+      <header className="rp-head"><div><h1 id="report-title">{name === 'summary' ? page.title : title ?? menu}</h1>{name === 'summary' && account && <p>{account}</p>}</div>
         <div className="rp-head-side"><span>{period(report.periodFrom, report.periodTo)}</span><button className="rp-download" disabled={download.busy !== null} onClick={() => download.start(report.id)}>{download.busy ? 'Preparing…' : 'Download PDF'}</button></div></header>
       {download.message && <p className="rp-note" role="status">{download.message}</p>}
       <Show key={name} page={page} details={details} old={old} filled={filled} open={open}/>

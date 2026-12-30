@@ -3,6 +3,7 @@ import type { Report } from '../../../../contracts/v2/types'
 import { backend, problemOf } from '../../backend'
 import type { Problem } from '../../backend/backend'
 import { keep, kept } from './kept'
+import { useLocks } from './use-locks'
 
 export type Upload = ReturnType<typeof useUpload>
 
@@ -19,6 +20,8 @@ export function useUpload(onStarted: (report: Report) => void) {
   started.current = onStarted
   const [looked, setLooked] = useState(false) // for files kept from before a refresh
   const chosen = useRef(false) // already chosen new ones: those count
+  const locks = useLocks(files)
+  const starting = useRef(false)
 
   useEffect(() => {
     let left = false
@@ -31,14 +34,18 @@ export function useUpload(onStarted: (report: Report) => void) {
   }, [])
   useEffect(() => { if (looked) void keep({ files, workspaceId, ...request.current }) }, [looked, files, workspaceId])
 
+  /** Answers with the file that still needs a password, if there is one: then nothing is sent. */
   async function generate() {
-    if (sent !== null) return
+    if (sent !== null || starting.current) return null
+    starting.current = true
+    const without = await locks.missing(files).finally(() => { starting.current = false })
+    if (without) return without
     const about = JSON.stringify([workspaceId, files.map(file => [file.name, file.size, file.lastModified])])
     if (request.current.about !== about) request.current = { about, key: crypto.randomUUID() }
     void keep({ files, workspaceId, ...request.current }) // a refresh while sending: the same report goes on
     setSent(0); setFailure(null)
     try {
-      const report = await backend.startReport(files, workspaceId || null, request.current.key, setSent)
+      const report = await backend.startReport(files, locks.passwords(files), workspaceId || null, request.current.key, setSent)
       request.current = { about: '', key: '' }
       await keep({ files: [], workspaceId: '', about: '', key: '' }) // first, so that sent files never come back
       setFiles([]); setWorkspaceId(''); started.current(report)
@@ -48,9 +55,10 @@ export function useUpload(onStarted: (report: Report) => void) {
       if (!problem.retryable && problem.code !== 'INSUFFICIENT_CREDITS' && problem.code !== 'REPORT_IN_PROGRESS') request.current = { about: '', key: '' }
       setFailure(problem)
     } finally { setSent(null) }
+    return null
   }
   return {
-    files, workspaceId, sent, failure, generate,
+    files, workspaceId, sent, failure, generate, lock: locks.of, givePassword: locks.give,
     choose(next: File[]) { if (sent === null) { chosen.current = true; setFailure(null); setFiles(next) } },
     saveIn(id: string) { if (sent === null) { setFailure(null); setWorkspaceId(id) } },
   }

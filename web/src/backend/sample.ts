@@ -44,7 +44,7 @@ export function sampleBackend(): Backend {
       return { ...reportPages[report.status], report }
     },
     pdf: async () => null,
-    startReport: async (files, workspaceId, requestKey) => {
+    startReport: async (files, _passwords, workspaceId, requestKey) => {
       let number = 1
       while (spaces.some(item => item.name.toLowerCase() === `workspace ${number}`)) number++
       const id = workspaceId ?? create(`Workspace ${number}`).id

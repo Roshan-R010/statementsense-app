@@ -32,6 +32,12 @@ const reloadPage = () => { if (navigator.onLine) window.location.reload() }
 /** Decides between the sign-in page and the website. While sign-in is off everything is open, with sample data. */
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(signIn.on ? null : true)
+  // A file dropped beside the upload box: without this the browser leaves the website and opens the file
+  useEffect(() => {
+    const stay = (event: DragEvent) => event.preventDefault()
+    window.addEventListener('dragover', stay); window.addEventListener('drop', stay)
+    return () => { window.removeEventListener('dragover', stay); window.removeEventListener('drop', stay) }
+  }, [])
   useEffect(() => {
     if (!signIn.on) return
     void signIn.needed().then(needed => setSignedIn(!needed), () => setSignedIn(false))

@@ -1,5 +1,5 @@
 import type { SignIn } from '../../../contracts/v2/sign-in'
-import type { ApiError, Page, Report, ReportPdf, StartedReport } from '../../../contracts/v2/types'
+import type { ApiError, FilesArrived, Page, Report, ReportPdf, StartedReport } from '../../../contracts/v2/types'
 import { Problem, type Backend } from './backend'
 
 const offline: ApiError = { code: 'SERVICE_UNAVAILABLE', message: 'We could not reach StatementSense. Check your internet and try again.', retryable: true }
@@ -43,7 +43,7 @@ export function realBackend(signIn: SignIn): Backend {
     deleteReport: id => ask('DELETE', `/reports/${at(id)}`),
     reportPage: id => ask('GET', `/reports/${at(id)}/page`),
     pdf: async id => (await ask<ReportPdf>('GET', `/reports/${at(id)}/pdf`)).url,
-    async startReport(files, workspaceId, requestKey, sent) {
+    async startReport(files, passwords, workspaceId, requestKey, sent) {
       const { report, uploadUrls } = await ask<StartedReport>('POST', '/reports',
         { files: files.map(file => ({ fileName: file.name, sizeBytes: file.size })), workspaceId, requestKey })
       let done = 0
@@ -58,7 +58,8 @@ export function realBackend(signIn: SignIn): Backend {
       }))
       const failed = results.find(result => result.status === 'rejected')
       if (failed) throw failed.reason
-      return ask('POST', `/reports/${at(report.id)}/uploaded`)
+      const given = report.files.flatMap(({ id }, index) => passwords[index] ? [{ fileId: id, password: passwords[index] }] : [])
+      return ask('POST', `/reports/${at(report.id)}/uploaded`, given.length ? { passwords: given } satisfies FilesArrived : undefined)
     },
     givePassword: (id, fileId, password) => ask('POST', `/reports/${at(id)}/password`, { fileId, password }),
     retry: id => ask('POST', `/reports/${at(id)}/retry`),
