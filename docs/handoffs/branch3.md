@@ -31,6 +31,8 @@ DONE: Changed the shared app navigation to the supplied charcoal rail: compact l
 
 REQUEST for branch1: Set one credit to ₹49 (4900 paise) everywhere. Add a new database migration replacing `public.credit_price_paise()` so both payment amounts and `GET /account` return 4900; do not edit the already applied `0003` migration. Update `contracts/v2/samples.ts` account and sample payment, the price example in `contracts/v2/types.ts`, and price expectations in `db/tests/db.test.mjs` and `api/tests/api.test.mjs` (2 credits: 9800 paise; 3: 14700). Update the ₹50 references in `FRONTEND_BUILD_PLAN.md` and `secure/TESTED.md`, then run payment tests. Billing already reads `account.creditPricePaise` and calculates the Pay total, so branch3 has no price constant to change. This request comes from the user; branch3 ownership rules prevent changing branch1's pricing source.
 
+DONE: Replaced the chart badge with a minimal S mark in `web/public/mark.svg`. The same SVG now appears in the desktop sidebar, mobile header, sign-in wordmark, and browser tab. `npm run build` passes.
+
 DONE: One report can be deleted from its workspace, with a question first. Workspaces used last are loaded before they are clicked. A missing month is named instead of "Please check". Reports are kept for 180 days. Needs `problem.missing` in `contracts/v2/` from branch1.
 
 DONE: The shared menu is dark and 248 px wide: logo and name, an icon beside each label, a green icon on the open page, Settings and the account name at the bottom. A 64 px rail came first and was too thin (Roshan, 28 December 2026). The website colours follow the Mint design, a little stronger.
