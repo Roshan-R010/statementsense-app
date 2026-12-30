@@ -10,7 +10,7 @@ For the designs of 26 December 2026. What the website and backend send each othe
 - **1 credit = 1 report, made from 1 to 6 statement files of one bank.** The files are chosen together on the main page. If one fails, all fail and the credit comes back.
 - The report is made straight after reading. There is no separate list of statements to pick from: a workspace holds reports.
 - Nobody has a workspace at first. Uploading on the main page makes one.
-- Packs are gone: people buy any number of credits at `account.creditPricePaise` each.
+- People buy 1, 20, 50 or 100 reports for 30 days: `PLANS`.
 - New: the numbers for the report page, and `months` for the Detailed view.
 
 ## Rules
@@ -19,6 +19,7 @@ For the designs of 26 December 2026. What the website and backend send each othe
 - **Failure:** status 4xx or 5xx, and an `ApiError`. Show its `message`.
 - **Waiting:** while a status is in `WORKING`, ask again every 3 seconds, then every 10 seconds after one minute.
 - **No percentages.** The backend knows the stage, not how much is left. Show "Reading transactions", then "Building summary".
+- **30 days:** everything bought ends 30 days after it is paid, also a single report. A plan bought while one runs: a new 30 days start and the unused ones move into it. A single report never makes a plan longer. What ends first is used first, and credits we gave (`grant`) never end. A new account has no free credit for now. Nothing renews by itself.
 - **Credits:** 1 is held when the file has arrived, charged when the report is ready, and returned if it fails or it is deleted before that.
 
 ## Sign-in
@@ -98,6 +99,6 @@ After 180 days the status is `removed`: the PDF and all its numbers are gone. On
 
 ## Buying credits
 
-1. `POST /api/payments` with the number of credits and a new random `requestKey`.
+1. `POST /api/payments` with the `plan` (an id from `PLANS`) and a new random `requestKey`.
 2. Send the browser to `checkoutUrl` (Razorpay's own page).
 3. Razorpay sends the person back to `/billing?payment=<id>`. Ask `GET /api/payments/:id` until it is not `pending`, then load the account again. Never add credits in the website.

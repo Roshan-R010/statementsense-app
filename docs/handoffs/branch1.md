@@ -3,6 +3,7 @@
 Newest first. Only branch1 edits this file.
 Start each line with DONE, WAITING or REQUEST, then the step.
 
+- DONE: 1 report for ₹39 and plans of 20, 50, 100 reports, all for 30 days (Roshan, 30 December 2026): `PLANS`, `Account.plan` and `Account.singles` in the contract, no free credit for new accounts for now, `POST /payments` takes `plan`, `0010_plans_for_30_days.sql`. `creditPricePaise` is gone. `0010` is on the real database (30 December 2026). The API with it is deployed. WAITING from Roshan: the Razorpay keys. Merge branch1 before branch2 and branch3.
 - DONE: `POST /reports/:id/uploaded` also takes the passwords of locked files (`FilesArrived`), so a report starts without asking. `0009` is in the real database and the API is deployed (30 December 2026). The worker did not change.
 - DONE: `problem.missing` names the days no statement was given for ("April 2026"): nothing is wrong then. That month has `noStatement` in `cashflow` and no average counts it. It needs the new code in `Analyser` (combine.Gap): update `worker/ANALYSER_COMMIT` when that is committed.
 - DONE: reports are kept for 180 days, not 30 (Roshan, 27 December 2026). Uploaded statements still go as soon as the report is ready.

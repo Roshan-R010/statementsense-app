@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
+import { PLANS } from "../../contracts/v2/types.ts";
 import { startDatabase } from "./start.mjs";
 
 let database, admin, pool;
@@ -15,7 +16,7 @@ const refuses = (work, code) => assert.rejects(work, (e) => (assert.equal(e.mess
 async function person(credits = 1) {
   const id = randomUUID();
   await admin.query("insert into auth.users values ($1, $2, $3)", [id, `${id}@example.com`, { full_name: "Asha Example" }]);
-  if (credits > 1) await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', $2, $3)", [id, credits - 1, `test:${id}`]);
+  if (credits > 0) await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', $2, $3)", [id, credits, `test:${id}`]);
   return id;
 }
 const balance = (p) => one("select * from credit_balance($1)", [p]);
@@ -37,10 +38,16 @@ async function work(result) {
 }
 const later = (id, more) => pool.query(`update statements set ${more} where id = $1`, [id]);
 
-test("a new user has 1 free credit and no workspace; the same email gets it only once", async () => {
-  const p = await person();
+const giveFree = (n) => admin.query(`create or replace function public.free_credits() returns integer language sql immutable set search_path = '' as $$ select ${n} $$`);
+test("a new user has no credit and no workspace", async () => {
+  const p = await person(0);
+  assert.deepEqual([await balance(p), await fn("api_workspaces", p)], [{ available: 0, held: 0 }, []]);
+  await refuses(start(p), "INSUFFICIENT_CREDITS");
+});
+test("free credits switched on again: the same email gets it only once", async (t) => {
+  await giveFree(1); t.after(() => giveFree(0));
+  const p = await person(0);
   assert.deepEqual(await balance(p), { available: 1, held: 0 });
-  assert.deepEqual(await fn("api_workspaces", p), []);
   const { email } = await one("select email from profiles where id = $1", [p]);
   await admin.query("delete from auth.users where id = $1", [p]);
   const again = randomUUID();
@@ -124,7 +131,8 @@ test("stray files are swept up, wanted ones stay", async () => {
   await fn("files_deleted", files);
 });
 
-test("one free credit for all spellings of an email address", async () => {
+test("free credits switched on again: one for all spellings of an email address", async (t) => {
+  await giveFree(1); t.after(() => giveFree(0));
   const n = randomUUID().slice(0, 8);
   const got = [];
   for (const email of [`asha.${n}@gmail.com`, `asha${n}@gmail.com`, `As.ha${n}+2@googlemail.com`, `asha${n}@example.com`, `asha.${n}@example.com`]) {
@@ -296,11 +304,11 @@ test("deleting a workspace returns a held credit and lists every file", async ()
 test("deleting an account mid-reading removes everything but the money records", async () => {
   const p = await person();
   await queued(p);
-  const { payment } = await fn("api_start_payment", p, 2, "click-0001");
+  const { payment } = await fn("api_start_payment", p, "starter", "click-0001");
   await admin.query("delete from auth.users where id = $1", [p]);
   for (const t of ["profiles where id", "workspaces where owner_id", "credit_transactions where user_id"])
     assert.equal((await one(`select count(*)::int n from ${t} = $1`, [p])).n, 0, t);
-  assert.deepEqual(await one("select user_id, credits from payments where id = $1", [payment.id]), { user_id: null, credits: 2 });
+  assert.deepEqual(await one("select user_id, credits from payments where id = $1", [payment.id]), { user_id: null, credits: 20 });
 });
 
 test("jobs: taken once each; a silent one is tried again once, then the credit is returned", async () => {
@@ -373,23 +381,99 @@ test("the workspace list says what is going on inside", async () => {
   assert.equal((await fn("api_workspaces", p))[1].id, other.id, "last opened comes first");
 });
 
-test("a payment adds its credits once, at Rs 49 each", async () => {
+test("a payment adds its credits once, at the plan's price", async () => {
+  for (const o of PLANS) assert.deepEqual(await one("select * from offer($1)", [o.id]), { reports: o.reports, amount_paise: o.pricePaise, days: o.days }, "the website shows the database's prices");
   const p = await person();
-  const a = await fn("api_start_payment", p, 3, "click-0001");
-  assert.equal((await fn("api_start_payment", p, 3, "click-0001")).payment.id, a.payment.id);
-  assert.equal(a.payment.amountPaise, 14700);
+  const a = await fn("api_start_payment", p, "single", "click-0001");
+  assert.equal((await fn("api_start_payment", p, "business", "click-0001")).payment.id, a.payment.id, "the same click");
+  assert.deepEqual([a.payment.plan, a.payment.credits, a.payment.amountPaise], ["single", 1, 3900]);
   // Started before the price changed: the same click still asks for the old amount
   await pool.query("update payments set amount_paise = 15000 where id = $1", [a.payment.id]);
-  assert.equal((await fn("api_start_payment", p, 3, "click-0001")).payment.amountPaise, 15000);
+  assert.equal((await fn("api_start_payment", p, "single", "click-0001")).payment.amountPaise, 15000);
   await fn("payment_linked", a.payment.id, "plink_1", "https://rzp.example/1");
   await Promise.all([1, 2, 3].map(() => fn("settle_payment", a.payment.id, "paid")));
   await fn("settle_payment", a.payment.id, "cancelled");
-  const late = (await fn("api_start_payment", p, 1, "click-0002")).payment.id;
+  const late = (await fn("api_start_payment", p, "starter", "click-0002")).payment.id;
   for (const status of ["cancelled", "paid", "paid"]) await fn("settle_payment", late, status);
-  assert.deepEqual(await balance(p), { available: 5, held: 0 });
+  assert.deepEqual(await balance(p), { available: 22, held: 0 });
   assert.equal((await fn("api_payments", p)).items[0].status, "paid");
-  for (const bad of [0, -1, 101, null]) await refuses(fn("api_start_payment", p, bad, randomUUID()), "INVALID_INPUT");
+  for (const bad of ["", "essential", "Pro", null]) await refuses(fn("api_start_payment", p, bad, randomUUID()), "INVALID_INPUT");
   await refuses(fn("api_payment", await person(), a.payment.id), "NOT_FOUND");
+});
+
+async function buy(p, plan) {
+  const { id } = (await fn("api_start_payment", p, plan, randomUUID())).payment;
+  await fn("settle_payment", id, "paid");
+  return id;
+}
+const account = (p) => fn("api_account", p);
+const days = (x) => Math.round((new Date(x.endsAt) - Date.now()) / 86_400_000);
+const ends = (p, which, when) => pool.query(`update credit_lots set ends_at = now() + $2::interval where user_id = $1 and (plan = 'single') = $3`, [p, when, which === "singles"]);
+
+test("everything bought ends after 30 days, also a single report; a given credit never", async () => {
+  const p = await person();
+  assert.deepEqual([(await account(p)).plan, (await account(p)).singles], [null, null]);
+  await buy(p, "single"); await buy(p, "single");
+  const { singles } = await account(p);
+  assert.deepEqual([singles.left, days(singles), await balance(p)], [2, 30, { available: 3, held: 0 }]);
+  await queued(p); await work(good);
+  assert.deepEqual([(await account(p)).singles.left, await balance(p)], [1, { available: 2, held: 0 }], "the free one is used last");
+  await ends(p, "singles", "-1 minute");
+  assert.deepEqual([(await account(p)).singles, await balance(p)], [null, { available: 1, held: 0 }]);
+  await queued(p); await work(good);
+  await refuses(start(p), "INSUFFICIENT_CREDITS");
+  await buy(p, "single");
+  assert.deepEqual(await balance(p), { available: 1, held: 0 }, "the ended one does not come back");
+});
+
+test("a plan and single reports each have their own 30 days; what ends first is used first", async () => {
+  const p = await person();
+  await buy(p, "pro"); await ends(p, "plan", "3 days");
+  await buy(p, "single");
+  let a = await account(p);
+  assert.deepEqual([a.plan.id, a.plan.left, days(a.plan), days(a.singles), a.credits.available], ["pro", 50, 3, 30, 52], "Rs 39 does not make a plan longer");
+  await queued(p); await work(good);
+  a = await account(p);
+  assert.deepEqual([a.plan.left, a.singles.left], [49, 1]);
+  await ends(p, "singles", "1 day");
+  await queued(p); await work(good);
+  a = await account(p);
+  assert.deepEqual([a.plan.left, a.singles], [49, null]);
+  await ends(p, "plan", "-1 minute");
+  assert.deepEqual([(await account(p)).plan, await balance(p)], [null, { available: 1, held: 0 }]);
+  await buy(p, "starter");
+  assert.deepEqual([(await account(p)).plan.left, await balance(p)], [20, { available: 21, held: 0 }], "the old plan's 49 do not come back");
+  assert.deepEqual((await fn("api_credits", p)).items.filter((t) => t.type === "expire").map((t) => t.amount), [-49]);
+});
+
+test("bought while a plan runs: a new 30 days, and the unused ones move into it", async () => {
+  const p = await person();
+  await buy(p, "starter"); await ends(p, "plan", "3 days");
+  await buy(p, "pro");
+  const { plan } = await account(p);
+  assert.deepEqual([plan.id, plan.left, days(plan)], ["pro", 70, 30]);
+  // Paid just before the end, and we heard of it just after
+  const { id } = (await fn("api_start_payment", p, "starter", randomUUID())).payment;
+  await pool.query("update payments set created_at = now() - interval '10 minutes' where id = $1", [id]);
+  await ends(p, "plan", "-1 minute");
+  await Promise.all([1, 2, 3].map(() => fn("settle_payment", id, "paid")));
+  assert.deepEqual([(await account(p)).plan.left, days((await account(p)).plan)], [90, 30]);
+});
+
+test("a failed report gives its credit back, also when its 30 days ended meanwhile", async () => {
+  for (const [what, which, n] of [["starter", "plan", 20], ["single", "singles", 1]]) {
+    const p = await person();
+    await buy(p, what);
+    await queued(p); await work({ status: "failed", error: "STATEMENT_UNREADABLE" });
+    assert.deepEqual([(await account(p))[which].left, await balance(p)], [n, { available: n + 1, held: 0 }], "back where it was");
+    await queued(p); await ends(p, which, "-1 minute");
+    assert.deepEqual(await balance(p), { available: 1, held: 1 });
+    await work({ status: "failed", error: "STATEMENT_UNREADABLE" });
+    assert.deepEqual(await balance(p), { available: 2, held: 0 }, "not lost");
+    await buy(p, what);
+    await queued(p); await ends(p, which, "-1 minute"); await work(good);
+    assert.deepEqual(await balance(p), { available: 2, held: 0 }, "a finished one is not given back");
+  }
 });
 
 test("visitors and signed-in browsers cannot read tables or call functions", async () => {

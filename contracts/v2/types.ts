@@ -20,7 +20,7 @@ export const HAS_REPORT: readonly ReportStatus[] = ["ready", "ready_check", "rea
 export const WORKING: readonly ReportStatus[] = ["queued", "reading", "learning_format", "building_report"];
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
-export type CreditType = "purchase" | "grant" | "hold" | "release" | "charge" | "refund";
+export type CreditType = "purchase" | "grant" | "hold" | "release" | "charge" | "refund" | "expire";
 
 export type ErrorCode =
   | "NOT_SIGNED_IN"
@@ -50,17 +50,26 @@ export const LIMITS = {
   filesPerReport: 6,
   maxFileBytes: 20 * 1024 * 1024,
   workspaceNameLength: 60,
-  creditsPerPayment: 100,
   uploadHours: 24, // the uploaded files are deleted once the report is ready, and after 24 hours at the latest
-  reportDays: 30,
+  reportDays: 180,
 } as const;
+
+export type PlanId = "single" | "starter" | "pro" | "business";
+/** What people can buy, in the order to show it. The database sets the price (`offer`); a test checks that these are the same. */
+export const PLANS: readonly { id: PlanId; name: string; reports: number; pricePaise: number; days: number }[] = [
+  { id: "single", name: "Single report", reports: 1, pricePaise: 3900, days: 30 },
+  { id: "starter", name: "Starter", reports: 20, pricePaise: 69900, days: 30 },
+  { id: "pro", name: "Pro", reports: 50, pricePaise: 149900, days: 30 },
+  { id: "business", name: "Business", reports: 100, pricePaise: 249900, days: 30 },
+];
 
 export interface Account {
   id: string;
   name: string; // may be "" : then show the email
   email: string;
-  credits: { available: number; held: number };
-  creditPricePaise: number; // 4900 = Rs 49
+  credits: { available: number; held: number }; // available: with those of the plan
+  plan: { id: PlanId; left: number; endsAt: string } | null; // null: no plan is running
+  singles: { left: number; endsAt: string } | null; // unused single reports; endsAt: when the first one ends. Other credits never end
 }
 
 export interface Workspace {
@@ -198,6 +207,7 @@ export interface CreditTransaction {
 
 export interface Payment {
   id: string;
+  plan: PlanId;
   credits: number;
   amountPaise: number;
   status: PaymentStatus;
@@ -221,7 +231,7 @@ export interface GivePassword { fileId: string; password: string } // also tried
 export interface FilesArrived { passwords?: GivePassword[] } // of the locked files, when they were asked for before sending
 export interface ReportPdf { url: string; expiresAt: string }
 export interface StartPayment {
-  credits: number; // 1 to 100
+  plan: PlanId;
   requestKey: string; // a new random id per click; reuse it when retrying, so nobody pays twice
 }
 export interface StartedPayment { payment: Payment; checkoutUrl: string }

@@ -61,7 +61,7 @@ const app = createApp();
 async function person(credits = 1) {
   const id = randomUUID();
   await database.admin.query("insert into auth.users values ($1, $2)", [id, `${id}@example.com`]);
-  if (credits > 1) await database.pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', $2, $3)", [id, credits - 1, `t:${id}`]);
+  if (credits > 0) await database.pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', $2, $3)", [id, credits, `t:${id}`]);
   return async (method, path, body) => {
     const r = await app.request(`/api${path}`, { method, headers: { authorization: `Bearer ${id}` }, body: body && JSON.stringify(body) },
       { SUPABASE_URL: address, SUPABASE_SECRET_KEY: "sb_secret_test", APP_URL: "x", WORKER_PUBLIC_KEY: keys.publicKey.export({ type: "spki", format: "der" }).toString("base64") });

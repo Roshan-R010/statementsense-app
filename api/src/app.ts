@@ -1,7 +1,7 @@
 // The requests in contracts/v2/README.md. Who owns what, and the credits, are checked in the database (db/migrations).
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { LIMITS } from "../../contracts/v2/types.ts";
+import { LIMITS, PLANS } from "../../contracts/v2/types.ts";
 import type { Account, CreditTransaction, Page, Payment, Report, ReportPage, ReportPdf, StartedPayment, StartedReport, Workspace } from "../../contracts/v2/types.ts";
 import { apiError, isCode, Refused } from "./errors.ts";
 import { Razorpay } from "./razorpay.ts";
@@ -174,11 +174,11 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
 
   type Started = { payment: Payment; linkId: string | null; checkoutUrl: string | null };
   app.post("/payments", async (c) => {
-    const { credits, requestKey } = await body(c.req);
-    if (typeof credits !== "number" || !Number.isInteger(credits) || credits < 1 || credits > LIMITS.creditsPerPayment)
-      throw new Refused("INVALID_INPUT", `Choose 1 to ${LIMITS.creditsPerPayment} credits.`);
+    const { plan, requestKey } = await body(c.req);
+    const chosen = PLANS.find((p) => p.id === plan);
+    if (!chosen) throw new Refused("INVALID_INPUT", "Choose one of the plans.");
     const razorpay = new Razorpay(c.env.RAZORPAY_KEY_ID, c.env.RAZORPAY_KEY_SECRET, send); // first: no keys, no payment row
-    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_credits: credits, p_request_key: key(requestKey) });
+    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_plan: chosen.id, p_request_key: key(requestKey) });
     if (started.payment.status === "pending" && !started.checkoutUrl) {
       // If this fails nothing is charged, and the same requestKey tries again
       const { id } = started.payment;

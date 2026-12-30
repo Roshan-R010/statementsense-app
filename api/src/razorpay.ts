@@ -1,4 +1,5 @@
 // Razorpay payment links: make one, and ask whether it was paid. Only Razorpay's own answer adds credits.
+import type { Payment } from "../../contracts/v2/types.ts";
 import { Refused } from "./errors.ts";
 
 const API = "https://api.razorpay.com/v1/payment_links";
@@ -29,10 +30,10 @@ export class Razorpay {
     return (await r.json()) as Record<string, unknown>;
   }
 
-  async createLink(payment: { id: string; credits: number; amountPaise: number }, backTo: string): Promise<{ id: string; url: string }> {
+  async createLink(payment: Payment, backTo: string): Promise<{ id: string; url: string }> {
     const made = await this.call("POST", API, {
       amount: payment.amountPaise, currency: "INR", accept_partial: false, reference_id: payment.id,
-      description: `StatementSense: ${payment.credits} credit${payment.credits === 1 ? "" : "s"}`,
+      description: `StatementSense: ${payment.credits} report${payment.credits === 1 ? "" : "s"} for 30 days`,
       expire_by: Math.floor(Date.now() / 1000) + 3600, reminder_enable: false, notify: { sms: false, email: false },
       callback_url: backTo, callback_method: "get",
     });

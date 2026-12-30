@@ -47,6 +47,8 @@ async function person() {
   const made = await (await supabase("POST", "/auth/v1/admin/users", { email, password, email_confirm: true })).json(); // sends no email
   assert.ok(made.id, "test person made");
   people.push({ id: made.id, email });
+  // New accounts get no free credit: give one
+  assert.ok((await supabase("POST", "/rest/v1/credit_transactions", { user_id: made.id, type: "grant", amount: 1, op_key: `test:${made.id}` })).ok);
   const { access_token: token } = await (await supabase("POST", "/auth/v1/token?grant_type=password", { email, password })).json();
   assert.ok(token, "test person signed in");
   const me = async (method, path, body) => {
