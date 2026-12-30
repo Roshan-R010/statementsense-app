@@ -5,16 +5,19 @@
 .billing-top { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin: 32px 13px 0; }
 .billing-balance h1 { margin: 0 0 8px; font-size: 60px; line-height: 1.15; }
 .billing-balance p { margin: 6px 0 0; color: #2b3f50; font-size: 18px; line-height: 1.5; }
-.billing-screen .buy-panel { display: grid; flex: none; gap: 18px; width: 368px; min-height: 0; padding: 24px; border: 1px solid #c3e6d8; border-radius: 16px; background: #effaf5; box-shadow: none; }
-.buy-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.buy-row label { font-size: 15px; font-weight: 500; }
-.stepper { display: flex; align-items: center; border: 1px solid #c2ebdb; border-radius: 12px; }
-.stepper .outline-button { width: 44px; min-height: 46px; padding: 0; border: 0; background: transparent; font-size: 20px; }
-.stepper .outline-button:disabled { opacity: .4; cursor: not-allowed; }
-.stepper input { width: 50px; height: 46px; border: 0; background: transparent; color: inherit; font-size: 17px; font-weight: 600; text-align: center; }
-.buy-panel .green-button { width: 100%; }
-.buy-message:empty { display: none; }
-.buy-message { margin: 0; color: #33475a; font-size: 13.5px; line-height: 1.5; }
+.plan-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 34px 13px 0; padding: 0; list-style: none; }
+.plan-list li { position: relative; display: flex; align-items: flex-start; flex-direction: column; min-width: 0; padding: 22px; border-radius: 16px; background: #f3fbf7; }
+/* The same black chalk line as the workspace boxes. The filter is in App.tsx. */
+.plan-list li::before { position: absolute; inset: 0; border: 2px solid #14181c; border-radius: 16px; filter: url(#chalk); content: ''; pointer-events: none; }
+.plan-list li.wanted::before { border-width: 3.5px; }
+.plan-list h2 { display: flex; min-height: 27px; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0; font-size: 16px; font-weight: 600; }
+.plan-list em { padding: 4px 9px; border-radius: 30px; background: #0f172a; color: #fff; font-size: 12px; font-style: normal; font-weight: 500; white-space: nowrap; }
+.plan-list p { margin: 0; color: #33475a; font-size: 14.5px; line-height: 1.5; }
+.plan-list .plan-price { margin: 18px 0 4px; color: #0f172a; font-size: 34px; font-weight: 600; letter-spacing: -.035em; line-height: 1.15; }
+.plan-list button { width: 100%; margin-top: 20px; }
+.billing-screen :is(.buy-problem, .plan-note) { margin: 16px 13px 0; font-size: 14.5px; }
+.billing-screen .plan-note { color: #33475a; }
+.payment-result .green-button { margin-top: 10px; text-decoration: none; }
 .payments-title { margin: 52px 13px 16px; font-size: 18px; font-weight: 600; }
 .payment-list { margin: 0; padding: 0; border-top: 1px solid #7cc7a8; list-style: none; }
 .payment-list li { display: flex; align-items: center; gap: 14px; min-height: 53px; padding: 10px 13px; border-bottom: 1px solid #7cc7a8; font-size: 15px; }
@@ -26,14 +29,17 @@
 .billing-screen .payment-result { min-height: 0; padding: 18px 22px; gap: 5px; font-size: 14.5px; }
 @media (max-width: 1000px) {
   .billing-top { align-items: stretch; flex-direction: column; gap: 26px; }
-  .billing-screen .buy-panel { width: min(100%, 420px); }
+  .plan-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 750px) {
   .content-screen.billing-screen { margin-top: 4px; padding: 0 18px 110px; }
   .billing-screen .billing-top, .billing-screen .payments-title { margin-right: 0; margin-left: 0; }
   .billing-balance h1 { font-size: 40px; }
   .billing-balance p { font-size: 16px; }
-  .billing-screen .buy-panel { width: 100%; }
+  .plan-list { grid-template-columns: 1fr; gap: 12px; margin-right: 0; margin-left: 0; }
+  .plan-list li { padding: 18px; }
+  .plan-list .plan-price { position: absolute; top: 14px; right: 18px; margin: 0; font-size: 25px; }
+  .plan-list button { margin-top: 14px; }
   .payment-list li { flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; }
   .payment-list time { width: 100%; }
 }
