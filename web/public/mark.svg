@@ -1,5 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="246 247 760 760">
   <title>StatementSense</title>
-  <rect width="64" height="64" rx="15" fill="#047857"/>
-  <path d="M49 13H28C18 13 12 18 12 24s6 10 16 10h8c10 0 16 5 16 10s-6 10-16 10H15" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="square" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="glow" x1="0" x2="0" y1="545" y2="690" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1fa463" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#1fa463" stop-opacity=".32"/>
+      <stop offset=".77" stop-color="#2fe08a"/>
+      <stop offset=".86" stop-color="#1fa463" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#1fa463" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="s"><path d="M465 339H906V507H628L577 558H907V795A118 120 0 0 1 791 915H345V746H631L682 695H345V461A120 122 0 0 1 465 339Z"/></clipPath>
+  </defs>
+  <rect x="246" y="247" width="760" height="760" rx="170" fill="#fff"/>
+  <g clip-path="url(#s)">
+    <path d="M345 339H907V915H345Z"/>
+    <path d="M345 545H907V690H345Z" fill="url(#glow)"/>
+  </g>
+  <rect x="319" y="649" width="616" height="16" rx="5" fill="#35d984"/>
+  <rect x="345" y="653" width="562" height="8" fill="#fff"/>
 </svg>
