@@ -54,3 +54,5 @@ DONE: A locked file asks for its password on the upload page, as soon as it is c
 DONE: Back from Google without signing in: the button works again. A file dropped beside the upload box no longer makes the browser leave the website. Escape and a click outside close the rename and delete boxes of a workspace (30 December 2026).
 
 DONE: Front page, policy pages and the new logo, made on `branch1`'s laptop (30 December 2026). `/` shows the front page when signed out and `/welcome` always; files can be chosen at once and sign-in is asked only at Generate; `/terms`, `/privacy`, `/refunds` and `/shipping` open for anyone. Needs branch1 (contract) and branch2 (Billing) in `main` first.
+
+DONE: Phone home-screen icon with the new logo: `web/public/apple-touch-icon.png`, linked in `web/index.html` (31 December 2026).
