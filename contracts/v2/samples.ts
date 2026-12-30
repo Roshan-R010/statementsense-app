@@ -26,7 +26,7 @@ export const errors: Record<ErrorCode, ApiError> = {
 };
 
 export const account: Account = {
-  id: "usr_1", name: "Asha Example", email: "asha@example.com", credits: { available: 8, held: 1 }, creditPricePaise: 4900,
+  id: "usr_1", name: "Asha Example", email: "asha@example.com", credits: { available: 8, held: 1 }, plan: null, singles: null,
 };
 export const newAccount: Account = { ...account, credits: { available: 1, held: 0 } };
 export const accountWithoutCredits: Account = { ...account, credits: { available: 0, held: 0 } };
@@ -99,14 +99,15 @@ const credit = (type: CreditType, amount: number, more: Partial<CreditTransactio
 });
 export const creditTransactions: Record<CreditType, CreditTransaction> = {
   grant: credit("grant", 1),
-  purchase: credit("purchase", 10, { paymentId: "pay_paid" }),
+  purchase: credit("purchase", 1, { paymentId: "pay_paid" }),
   hold: credit("hold", -1, { reportId: "rpt_ready" }),
   charge: credit("charge", 0, { reportId: "rpt_ready" }),
   release: credit("release", 1, { reportId: "rpt_failed" }),
-  refund: credit("refund", -10, { paymentId: "pay_refunded" }),
+  refund: credit("refund", -1, { paymentId: "pay_refunded" }),
+  expire: credit("expire", -4),
 };
 
-const payment = (status: PaymentStatus): Payment => ({ id: `pay_${status}`, credits: 1, amountPaise: 4900, status, createdAt: "2026-12-26T09:00:00Z" });
+const payment = (status: PaymentStatus): Payment => ({ id: `pay_${status}`, plan: "single", credits: 1, amountPaise: 3900, status, createdAt: "2026-12-26T09:00:00Z" });
 export const payments: Record<PaymentStatus, Payment> = {
   pending: payment("pending"), paid: payment("paid"), failed: payment("failed"), cancelled: payment("cancelled"), refunded: payment("refunded"),
 };

@@ -10,7 +10,7 @@ For the designs of 26 December 2026. What the website and backend send each othe
 - **1 credit = 1 report, made from 1 to 6 statement files of one bank.** The files are chosen together on the main page. If one fails, all fail and the credit comes back.
 - The report is made straight after reading. There is no separate list of statements to pick from: a workspace holds reports.
 - Nobody has a workspace at first. Uploading on the main page makes one.
-- Packs are gone: people buy any number of credits at `account.creditPricePaise` each.
+- People buy 1, 20, 50 or 100 reports for 30 days: `PLANS`.
 - New: the numbers for the report page, and `months` for the Detailed view.
 
 ## Rules
@@ -19,6 +19,7 @@ For the designs of 26 December 2026. What the website and backend send each othe
 - **Failure:** status 4xx or 5xx, and an `ApiError`. Show its `message`.
 - **Waiting:** while a status is in `WORKING`, ask again every 3 seconds, then every 10 seconds after one minute.
 - **No percentages.** The backend knows the stage, not how much is left. Show "Reading transactions", then "Building summary".
+- **30 days:** everything bought ends 30 days after it is paid, also a single report. A plan bought while one runs: a new 30 days start and the unused ones move into it. A single report never makes a plan longer. What ends first is used first, and credits we gave (`grant`) never end. A new account has no free credit for now. Nothing renews by itself.
 - **Credits:** 1 is held when the file has arrived, charged when the report is ready, and returned if it fails or it is deleted before that.
 
 ## Sign-in
@@ -55,7 +56,7 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 | `DELETE /api/workspaces/:id` | | nothing. Its reports go too: ask first |
 | `GET /api/workspaces/:id/reports` | `?cursor=` | `Page<Report>`, newest first |
 | `POST /api/reports` | `StartReport` | `StartedReport` |
-| `POST /api/reports/:id/uploaded` | | `Report` |
+| `POST /api/reports/:id/uploaded` | `FilesArrived`, or nothing | `Report` |
 | `GET /api/reports/:id` | | `Report` |
 | `POST /api/reports/:id/password` | `GivePassword` | `Report` |
 | `POST /api/reports/:id/retry` | | `Report`. Only when `error.retryable` |
@@ -76,7 +77,7 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 5. Open the workspace (`report.workspaceId`), or stay and show the stage. The person can leave the page.
 6. When the status is in `HAS_REPORT`, offer **Open report** and **Download**. The workspace name can be changed at any time.
 
-**A locked file.** Status `needs_password`: ask for the password of each file whose `state` is `needs_password` or `wrong_password`, one at a time. A password is also tried on the other locked files, so one is often enough.
+**A locked file.** Best: find it in the browser when the file is chosen, ask for its password there, and send it in step 4. Otherwise, or when that password was wrong: status `needs_password`: ask for the password of each file whose `state` is `needs_password` or `wrong_password`, one at a time. A password is also tried on the other locked files, so one is often enough.
 
 **A failed report.** `error.message` says why. The file whose `state` is `failed` is the one that stopped it. Offer to choose the files again.
 
@@ -98,6 +99,6 @@ After 180 days the status is `removed`: the PDF and all its numbers are gone. On
 
 ## Buying credits
 
-1. `POST /api/payments` with the number of credits and a new random `requestKey`.
+1. `POST /api/payments` with the `plan` (an id from `PLANS`) and a new random `requestKey`.
 2. Send the browser to `checkoutUrl` (Razorpay's own page).
 3. Razorpay sends the person back to `/billing?payment=<id>`. Ask `GET /api/payments/:id` until it is not `pending`, then load the account again. Never add credits in the website.

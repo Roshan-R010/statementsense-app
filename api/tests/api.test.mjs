@@ -8,26 +8,32 @@ import { createApp } from "../src/app.ts";
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const SECRET = "sb_secret_test";
 const env = { SUPABASE_URL: "https://project.example", SUPABASE_SECRET_KEY: SECRET,
-  APP_URL: "https://app.example", RAZORPAY_KEY_ID: "rzp_test_1", RAZORPAY_KEY_SECRET: "rzp_secret",
+  APP_URL: "https://app.example", RAZORPAY_KEY_ID: "rzp_test_1", RAZORPAY_KEY_SECRET: "rzp_secret", RESEND_API_KEY: "re_test", EMAIL_FROM: "StatementSense <hello@app.example>",
   WORKER_PUBLIC_KEY: keys.publicKey.export({ type: "spki", format: "der" }).toString("base64") };
 const json = (body, status = 200) => new Response(body === undefined ? null : JSON.stringify(body), { status });
-let database, pool, admin, stored, down, links, razorpayDown;
+let emails, emailDown, signedIn, database, pool, admin, stored, down, links, razorpayDown;
 
 async function supabase(url, { method, headers, body }) {
   if (down) throw new TypeError("fetch failed");
   const { pathname, hostname } = new URL(url);
   if (hostname === "api.razorpay.com") return razorpay(pathname, method, headers, body);
+  if (hostname === "api.resend.com") {
+    assert.deepEqual([pathname, headers.authorization, headers.apikey], ["/emails", "Bearer re_test", undefined]);
+    if (emailDown) return emailDown();
+    emails.set(headers["idempotency-key"], JSON.parse(body));  // as Resend: one key, one email
+    return json({ id: "1" });
+  }
   assert.equal(headers.apikey, SECRET);
   assert.ok(!(headers.authorization ?? "").includes(SECRET), "the secret key never goes in Authorization");
   if (pathname === "/auth/v1/user") {
     const id = headers.authorization.replace("Bearer token-", "");
-    return (await admin.query("select 1 from auth.users where id::text = $1", [id])).rowCount ? json({ id }) : json({ msg: "bad jwt" }, 403);
+    return (await admin.query("select 1 from auth.users where id::text = $1", [id])).rowCount ? json({ id, email: `${id}@example.com`, ...signedIn }) : json({ msg: "bad jwt" }, 403);
   }
   if (pathname.startsWith("/rest/v1/rpc/")) {
     const args = Object.entries(JSON.parse(body));
     const sql = `select ${pathname.split("/").pop()}(${args.map(([k], i) => `${k} => $${i + 1}`).join(", ")}) as r`;
     try {
-      const { r } = (await pool.query(sql, args.map(([k, v]) => (k === "p_files" ? JSON.stringify(v) : v)))).rows[0];
+      const { r } = (await pool.query(sql, args.map(([k, v]) => (["p_files", "p_passwords"].includes(k) ? JSON.stringify(v) : v)))).rows[0];
       return r === null || r === "" ? new Response(null, { status: 204 }) : json(r);
     } catch (e) { return json({ message: e.message, details: e.detail ?? null, code: e.code }, 400); }
   }
@@ -61,11 +67,12 @@ const app = createApp(supabase);
 
 before(async () => { database = await startDatabase(); ({ pool, admin } = database); });
 after(() => database?.stop());
-beforeEach(() => { stored = new Map(); links = new Map(); down = razorpayDown = false; });
+beforeEach(() => { emails = new Map(); emailDown = null; signedIn = {}; stored = new Map(); links = new Map(); down = razorpayDown = false; });
 
 async function person() {
   const id = randomUUID();
   await admin.query("insert into auth.users values ($1, $2, $3)", [id, `${id}@example.com`, { full_name: "Asha Example" }]);
+  await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', 1, $2)", [id, `given:${id}`]);
   const me = { id, call: (method, path, body) => call(method, path, body, `Bearer token-${id}`) };
   me.workspace = (await me.call("POST", "/workspaces", { name: "Loans" })).body.id;
   return me;
@@ -95,7 +102,7 @@ test("nothing works without signing in", async () => {
 test("a new account", async () => {
   const p = await person();
   const r = await p.call("GET", "/account");
-  assert.deepEqual(r.body, { id: p.id, name: "Asha Example", email: `${p.id}@example.com`, credits: { available: 1, held: 0 }, creditPricePaise: 4900 });
+  assert.deepEqual(r.body, { id: p.id, name: "Asha Example", email: `${p.id}@example.com`, credits: { available: 1, held: 0 }, plan: null, singles: null });
   assert.equal(r.headers.get("cache-control"), "no-store");
 });
 
@@ -150,6 +157,21 @@ test("a password is sealed: only the worker's key opens it", async () => {
   assert.equal(privateDecrypt({ key: keys.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(sealed, "base64")).toString(), "pässword 1");
 });
 
+test("passwords sent with the files are sealed too, and bad ones refused", async () => {
+  const p = await person();
+  const { report, uploadUrls } = (await p.call("POST", "/reports", { files: [{ fileName: "a.pdf", sizeBytes: 9 }, { fileName: "b.pdf", sizeBytes: 9 }], workspaceId: null, requestKey: randomUUID() })).body;
+  for (const url of uploadUrls) stored.set(new URL(url).pathname.split("/files/")[1], 9);
+  const arrived = (body) => p.call("POST", `/reports/${report.id}/uploaded`, body);
+  const fileId = report.files[1].id;
+  for (const passwords of ["x", [null], [{ fileId }], [{ fileId, password: "" }], [{ fileId, password: "x".repeat(129) }], [{ fileId: randomUUID(), password: "x" }], Array(7).fill({ fileId, password: "x" })])
+    assert.match((await arrived({ passwords })).body.code, /^(INVALID_INPUT|NOT_FOUND)$/);
+  assert.equal((await p.call("GET", `/reports/${report.id}`)).body.status, "uploading");
+  assert.equal((await arrived({ passwords: [{ fileId, password: "pässword 1" }] })).body.status, "queued");
+  const { rows } = await pool.query("select file_id, sealed from sealed_passwords where file_id = any($1)", [report.files.map((f) => f.id)]);
+  assert.deepEqual(rows.map((x) => x.file_id), [fileId]);
+  assert.equal(privateDecrypt({ key: keys.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(rows[0].sealed, "base64")).toString(), "pässword 1");
+});
+
 const finished = { status: "ready_check", bank: "HDFC Bank", holder: "Asha / Traders", accountEnds: ["4821"], entryCount: 3, moneyIn: 500, moneyOut: 200,
   months: [], problem: null, message: "ok", report: { title: "Asha / Traders", overview: {}, cashflow: [], loansAndReturns: {}, parties: {}, checks: [] } };
 async function finish(id) {
@@ -178,30 +200,31 @@ test("a report: made with the statement, charged, shown, downloaded, removed", a
   assert.equal((await p.call("DELETE", `/reports/${id}`)).status, 204);
 });
 
-test("buying credits: Rs 49 each, added once, only when Razorpay says paid", async () => {
+test("buying a plan: added once, only when Razorpay says paid", async () => {
   const p = await person();
-  const buy = (credits, requestKey = randomUUID()) => p.call("POST", "/payments", { credits, requestKey });
-  for (const bad of [0, 101, 1.5, "2"]) assert.equal((await buy(bad)).body.code, "INVALID_INPUT");
+  const buy = (plan, requestKey = randomUUID()) => p.call("POST", "/payments", { plan, requestKey });
+  for (const bad of [undefined, 1, "essential", ["pro"], "constructor"]) assert.equal((await buy(bad)).body.code, "INVALID_INPUT");
   const key = randomUUID();
   razorpayDown = true;
-  assert.equal((await buy(2, key)).body.code, "SERVICE_UNAVAILABLE");
+  assert.equal((await buy("starter", key)).body.code, "SERVICE_UNAVAILABLE");
   assert.deepEqual((await p.call("GET", "/payments")).body.items, [], "never started, so not shown");
   razorpayDown = false;
-  const { payment, checkoutUrl } = (await buy(2, key)).body;
-  assert.deepEqual([payment.amountPaise, payment.status, (await buy(2, key)).body.checkoutUrl, links.size], [9800, "pending", checkoutUrl, 1]);
+  const { payment, checkoutUrl } = (await buy("starter", key)).body;
+  assert.deepEqual([payment.amountPaise, payment.status, (await buy("starter", key)).body.checkoutUrl, links.size], [69900, "pending", checkoutUrl, 1]);
   const link = nth(1);
-  assert.deepEqual([link.asked.amount, link.asked.callback_url], [9800, `https://app.example/billing?payment=${payment.id}`]);
+  assert.deepEqual([link.asked.amount, link.asked.description, link.asked.callback_url], [69900, "StatementSense: 20 reports for 30 days", `https://app.example/billing?payment=${payment.id}`]);
   assert.equal((await p.call("GET", `/payments/${payment.id}`)).body.status, "pending");
   razorpayDown = true;
   assert.equal((await p.call("GET", "/account")).body.credits.available, 1, "Razorpay down keeps nobody out");
   razorpayDown = false;
-  Object.assign(link, { status: "paid", amount_paid: 9800 });
-  assert.equal((await p.call("GET", "/account")).body.credits.available, 3, "found without coming back to the billing page");
+  Object.assign(link, { status: "paid", amount_paid: 69900 });
+  assert.equal((await p.call("GET", "/account")).body.credits.available, 21, "found without coming back to the billing page");
   assert.equal((await p.call("GET", `/payments/${payment.id}`)).body.status, "paid");
-  assert.equal((await p.call("GET", "/account")).body.credits.available, 3);
+  const { credits, plan } = (await p.call("GET", "/account")).body;
+  assert.deepEqual([credits.available, plan.id, plan.left], [21, "starter", 20]);
   const b = await person();
   assert.equal((await b.call("GET", `/payments/${payment.id}`)).body.code, "NOT_FOUND");
-  const old = (await buy(1)).body.payment.id;
+  const old = (await buy("single")).body.payment.id;
   nth(2).status = "expired";
   assert.equal((await p.call("GET", `/payments/${old}`)).body.status, "cancelled");
 });
@@ -262,28 +285,28 @@ test("when Supabase is down the message is safe", async () => {
 test("ten clicks on Pay: one payment, one link, and the credits once", async () => {
   const p = await person();
   const requestKey = randomUUID();
-  const got = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", "/payments", { credits: 3, requestKey })));
+  const got = await Promise.all(Array.from({ length: 10 }, () => p.call("POST", "/payments", { plan: "single", requestKey })));
   const good = got.filter((g) => g.status === 200);
   assert.ok(good.length >= 1 && got.every((g) => g.status === 200 || g.body.code === "SERVICE_UNAVAILABLE"));
   assert.deepEqual([new Set(good.map((g) => g.body.checkoutUrl)).size, links.size], [1, 1]);
-  const again = await p.call("POST", "/payments", { credits: 100, requestKey });
-  assert.equal(again.body.payment.credits, 3, "the same click cannot become a bigger order");
-  Object.assign(nth(1), { status: "paid", amount_paid: 14700 });
+  const again = await p.call("POST", "/payments", { plan: "business", requestKey });
+  assert.equal(again.body.payment.credits, 1, "the same click cannot become a bigger order");
+  Object.assign(nth(1), { status: "paid", amount_paid: 3900 });
   await Promise.all(Array.from({ length: 10 }, (_, i) => p.call("GET", i % 2 ? "/account" : `/payments/${again.body.payment.id}`)));
-  assert.equal((await p.call("GET", "/account")).body.credits.available, 4);
+  assert.equal((await p.call("GET", "/account")).body.credits.available, 2);
 });
 
 test("cheating on payments", async () => {
   const p = await person();
-  const buy = async () => (await p.call("POST", "/payments", { credits: 2, requestKey: randomUUID(), amountPaise: 1, status: "paid" })).body.payment;
+  const buy = async () => (await p.call("POST", "/payments", { plan: "business", requestKey: randomUUID(), amountPaise: 1, credits: 5000, status: "paid" })).body.payment;
   const a = await buy();
-  assert.deepEqual([a.amountPaise, a.status], [9800, "pending"], "a price or status sent by the browser is ignored");
+  assert.deepEqual([a.amountPaise, a.credits, a.status], [249900, 100, "pending"], "a price or status sent by the browser is ignored");
   await p.call("GET", `/payments/${a.id}?razorpay_payment_link_status=paid&razorpay_payment_id=pay_fake`);
   assert.equal((await p.call("GET", "/account")).body.credits.available, 1, "coming back with a made-up address adds nothing");
   Object.assign(nth(1), { status: "paid", amount_paid: 100 });
   assert.equal((await p.call("GET", `/payments/${a.id}`)).body.status, "pending", "paid too little");
   for (let i = 0; i < 19; i++) await buy();
-  assert.equal((await p.call("POST", "/payments", { credits: 1, requestKey: randomUUID() })).body.code, "RATE_LIMITED");
+  assert.equal((await p.call("POST", "/payments", { plan: "single", requestKey: randomUUID() })).body.code, "RATE_LIMITED");
 });
 
 test("the same upload click ten times, through the API", async () => {
@@ -322,4 +345,26 @@ test("too many requests a minute from one address: refused before anything is as
   const r = await quiet.request("/api/account", { headers: { "cf-connecting-ip": "203.0.113.7", authorization: "Bearer x" } }, { LIMITER });
   const { code, message } = await r.json();
   assert.deepEqual([r.status, code, message, asked], [429, "RATE_LIMITED", "Too many requests. Wait a minute and try again.", ["203.0.113.7"]]);
+});
+
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+test("one email for each sign-in: a welcome first, then a notice", async () => {
+  const p = await person();
+  signedIn = { created_at: ago(2000), last_sign_in_at: ago(1000) };
+  for (let i = 0; i < 3; i++) assert.equal((await p.call("GET", "/account")).status, 200);
+  signedIn = { created_at: ago(9e8), last_sign_in_at: ago(36e5) };
+  await p.call("GET", "/account");
+  assert.equal(emails.size, 1, "a sign-in of an hour ago gets none");
+  signedIn.last_sign_in_at = ago(500);
+  await p.call("GET", "/account"); await p.call("GET", "/workspaces");
+  const [welcome, notice, ...more] = [...emails.values()];
+  assert.deepEqual([welcome.subject, notice.subject, more.length], ["Welcome to StatementSense", "New sign-in to StatementSense", 0]);
+  assert.deepEqual([notice.to, notice.from], [[`${p.id}@example.com`], "StatementSense <hello@app.example>"]);
+  assert.match(notice.text, /India time[\s\S]*https:\/\/app\.example/);
+});
+test("no email possible: signing in still works", async () => {
+  const p = await person();
+  signedIn = { created_at: ago(2000), last_sign_in_at: ago(1000) };
+  for (emailDown of [() => json({ message: "no" }, 403), () => { throw new TypeError("fetch failed"); }])
+    assert.equal((await p.call("GET", "/account")).status, 200);
 });

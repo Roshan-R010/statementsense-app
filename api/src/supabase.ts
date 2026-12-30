@@ -8,8 +8,13 @@ export interface Env {
   APP_URL: string; // where the website is, without a slash at the end: people come back here after paying
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
+  RESEND_API_KEY?: string; // without it no emails are sent
+  EMAIL_FROM?: string; // "StatementSense <hello@our-domain>", once the domain is verified at Resend
   LIMITER?: { limit(ask: { key: string }): Promise<{ success: boolean }> }; // Cloudflare's: requests a minute
 }
+
+/** From Supabase's own sign-in. */
+export interface Person { id: string; email?: string; created_at?: string; last_sign_in_at?: string }
 
 const BUCKET = "files";
 export const DOWNLOAD_SECONDS = 300;
@@ -35,13 +40,13 @@ export class Supabase {
     }
   }
 
-  /** The signed-in person's id. Supabase checks the token itself, so signing out or deleting the account counts at once. */
-  async user(token: string): Promise<string> {
+  /** The signed-in person. Supabase checks the token itself, so signing out or deleting the account counts at once. */
+  async user(token: string): Promise<Person> {
     const r = await this.call("GET", "/auth/v1/user", undefined, { authorization: `Bearer ${token}` });
     if (r.status >= 500 || r.status === 429) throw new Refused("SERVICE_UNAVAILABLE");
-    const id = r.ok ? ((await r.json()) as { id?: unknown }).id : null;
-    if (typeof id !== "string") throw new Refused("NOT_SIGNED_IN");
-    return id;
+    const person = r.ok ? ((await r.json()) as Person) : null;
+    if (typeof person?.id !== "string") throw new Refused("NOT_SIGNED_IN");
+    return person;
   }
 
   /** Runs one of our database functions. */

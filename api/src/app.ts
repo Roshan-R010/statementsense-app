@@ -1,12 +1,13 @@
 // The requests in contracts/v2/README.md. Who owns what, and the credits, are checked in the database (db/migrations).
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { LIMITS } from "../../contracts/v2/types.ts";
+import { LIMITS, PLANS } from "../../contracts/v2/types.ts";
 import type { Account, CreditTransaction, Page, Payment, Report, ReportPage, ReportPdf, StartedPayment, StartedReport, Workspace } from "../../contracts/v2/types.ts";
+import { signInEmail } from "./email.ts";
 import { apiError, isCode, Refused } from "./errors.ts";
 import { Razorpay } from "./razorpay.ts";
 import { DOWNLOAD_SECONDS, Supabase } from "./supabase.ts";
-import type { Env } from "./supabase.ts";
+import type { Env, Person } from "./supabase.ts";
 
 type Row<T> = Omit<T, "error"> & { error: string | null }; // from the database: the error is only a code
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -30,6 +31,10 @@ function text(value: unknown, longest: number, shown?: string): string {
   if (typeof value !== "string" || value.length < 1 || value.length > longest || /[\p{Cc}\p{Cs}]/u.test(value)) throw new Refused("INVALID_INPUT", shown);
   return value;
 }
+function filePassword(value: unknown): string {
+  if (typeof value !== "string" || !value || new TextEncoder().encode(value).length > 128) throw new Refused("INVALID_INPUT", "Enter the statement's password.");
+  return value;
+}
 function key(value: unknown): string {
   if (typeof value !== "string" || !/^[\w-]{8,100}$/.test(value)) throw new Refused("INVALID_INPUT");
   return value;
@@ -41,7 +46,7 @@ async function body(request: { json(): Promise<unknown> }): Promise<Record<strin
 }
 
 export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
-  const app = new Hono<{ Bindings: Env; Variables: { db: Supabase; user: string } }>().basePath("/api");
+  const app = new Hono<{ Bindings: Env; Variables: { db: Supabase; user: string; person: Person } }>().basePath("/api");
 
   app.onError((e, c) => {
     const refused = e instanceof Refused ? e : new Refused("SERVICE_UNAVAILABLE");
@@ -60,7 +65,9 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     const token = /^Bearer ([\w.~+/=-]+)$/.exec(c.req.header("authorization") ?? "")?.[1];
     if (!token) throw new Refused("NOT_SIGNED_IN");
     const db = new Supabase(c.env, send);
-    c.set("user", await db.user(token));
+    const person = await db.user(token);
+    c.set("person", person);
+    c.set("user", person.id);
     c.set("db", db);
     await next();
   });
@@ -80,6 +87,8 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   app.get("/account", async (c) => {
     const read = () => c.var.db.run<Account & { unsettled: { id: string; linkId: string }[] }>("api_account", { p_user: c.var.user });
     let got = await read();
+    const email = signInEmail(c.env, c.var.person, send);
+    try { c.executionCtx.waitUntil(email); } catch { await email; } // Cloudflare sends it after answering; the tests have no such thing
     // Razorpay being slow or down must not keep anyone out of their account
     if (got.unsettled.length && (await settle(c, got.unsettled).catch(() => false))) got = await read();
     const { unsettled: _, ...account } = got;
@@ -126,6 +135,9 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   });
   app.post("/reports/:id/uploaded", async (c) => {
     const who = { p_user: c.var.user, p_id: uuid(c.req.param("id")) };
+    const { passwords = [] } = (await c.req.text()) ? await body(c.req) : {}; // for locked files, when the website already asked
+    if (!Array.isArray(passwords) || passwords.length > LIMITS.filesPerReport) throw new Refused("INVALID_INPUT");
+    const given = passwords.map((p: { fileId?: unknown; password?: unknown } | null) => ({ fileId: uuid(p?.fileId), password: filePassword(p?.password) }));
     const { files, status } = await c.var.db.run<{ files: { path: string | null; fileName: string }[]; status: string }>("api_report_uploads", who);
     if (status === "uploading") {
       await Promise.all(files.map(async ({ path, fileName }) => {
@@ -135,16 +147,15 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
         if (size > LIMITS.maxFileBytes) throw new Refused("FILE_TOO_LARGE");
       }));
     }
-    return c.json(withError<Report>(await c.var.db.run("api_report_uploaded", who)));
+    const sealed = await Promise.all(given.map(async ({ fileId, password }) => ({ fileId, sealed: await c.var.db.seal(password) })));
+    return c.json(withError<Report>(await c.var.db.run("api_report_uploaded", { ...who, p_passwords: sealed })));
   });
   app.get("/reports/:id", async (c) =>
     c.json(withError<Report>(await c.var.db.run("api_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
   app.post("/reports/:id/password", async (c) => {
     const { fileId, password } = await body(c.req);
-    if (typeof password !== "string" || !password || new TextEncoder().encode(password).length > 128)
-      throw new Refused("INVALID_INPUT", "Enter the statement's password.");
     return c.json(withError<Report>(await c.var.db.run("api_give_password",
-      { p_user: c.var.user, p_id: uuid(c.req.param("id")), p_file: uuid(fileId), p_sealed: await c.var.db.seal(password) })));
+      { p_user: c.var.user, p_id: uuid(c.req.param("id")), p_file: uuid(fileId), p_sealed: await c.var.db.seal(filePassword(password)) })));
   });
   app.post("/reports/:id/retry", async (c) =>
     c.json(withError<Report>(await c.var.db.run("api_retry_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
@@ -168,11 +179,11 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
 
   type Started = { payment: Payment; linkId: string | null; checkoutUrl: string | null };
   app.post("/payments", async (c) => {
-    const { credits, requestKey } = await body(c.req);
-    if (typeof credits !== "number" || !Number.isInteger(credits) || credits < 1 || credits > LIMITS.creditsPerPayment)
-      throw new Refused("INVALID_INPUT", `Choose 1 to ${LIMITS.creditsPerPayment} credits.`);
+    const { plan, requestKey } = await body(c.req);
+    const chosen = PLANS.find((p) => p.id === plan);
+    if (!chosen) throw new Refused("INVALID_INPUT", "Choose one of the plans.");
     const razorpay = new Razorpay(c.env.RAZORPAY_KEY_ID, c.env.RAZORPAY_KEY_SECRET, send); // first: no keys, no payment row
-    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_credits: credits, p_request_key: key(requestKey) });
+    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_plan: chosen.id, p_request_key: key(requestKey) });
     if (started.payment.status === "pending" && !started.checkoutUrl) {
       // If this fails nothing is charged, and the same requestKey tries again
       const { id } = started.payment;
