@@ -5,7 +5,9 @@
 .billing-top { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin: 32px 13px 0; }
 .billing-balance h1 { margin: 0 0 8px; font-size: 60px; line-height: 1.15; }
 .billing-balance p { margin: 6px 0 0; color: #2b3f50; font-size: 18px; line-height: 1.5; }
-.billing-screen .buy-panel { display: grid; flex: none; gap: 18px; width: 368px; min-height: 0; padding: 24px; border: 1px solid #c3e6d8; border-radius: 16px; background: #effaf5; box-shadow: none; }
+.billing-screen .buy-panel { position: relative; display: grid; flex: none; gap: 18px; width: 368px; min-height: 0; padding: 24px; border: 0; border-radius: 16px; background: #f3fbf7; box-shadow: none; }
+/* The same black chalk line as the workspace boxes. The filter is in App.tsx. */
+.billing-screen .buy-panel::before { position: absolute; inset: 0; border: 2px solid #14181c; border-radius: 16px; filter: url(#chalk); content: ''; pointer-events: none; }
 .buy-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .buy-row label { font-size: 15px; font-weight: 500; }
 .stepper { display: flex; align-items: center; border: 1px solid #c2ebdb; border-radius: 12px; }

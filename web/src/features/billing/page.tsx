@@ -40,6 +40,13 @@ export default function BillingPage() {
   const { reload: reloadPayments } = first
   useEffect(() => { if (status && status !== 'pending') { reloadPerson(); reloadPayments(); setMore(null); creditsChanged() } }, [status, reloadPerson, reloadPayments])
 
+  // Back from Razorpay without paying: browsers show the page as it was left, with the button still off
+  useEffect(() => {
+    const shown = (event: PageTransitionEvent) => { if (event.persisted) { setBusy(false); request.current = { count: 0, key: '' }; reloadPerson(); reloadPayments() } }
+    window.addEventListener('pageshow', shown)
+    return () => window.removeEventListener('pageshow', shown)
+  }, [reloadPerson, reloadPayments])
+
   function change(value: string) { setAmount(value); setProblem('') }
   async function pay() {
     if (!valid || busy) return
