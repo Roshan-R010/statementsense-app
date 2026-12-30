@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { WORKING } from '../../contracts/v2/types'
 import { backend, forget, forgetAll, preload, problemOf, remember, signIn, useLoaded } from './backend'
 import { Problem } from './backend/backend'
 import { errors } from '../../contracts/v2/samples'
 import { ErrorPage, Guard, LoadError } from './components/ErrorPage'
 import { Icon } from './components/Icon'
+import LandingPage from './features/landing/page'
+import { LegalPage, legalPages } from './features/landing/legal'
 import SignInPage from './features/sign-in/page'
 import UploadPage from './features/upload/page'
-import { forgetKept } from './features/upload/kept'
+import { forgetKept, openAfterSignIn } from './features/upload/kept'
 import { useUpload } from './features/upload/use-upload'
 import WorkspacesPage from './features/workspaces/page'
 import ReportPage from './features/report/page'
@@ -29,9 +31,11 @@ const aheadOf = (workspaceId: string) => preload(`reports ${workspaceId}`, () =>
 const noInternet = new Problem(errors.SERVICE_UNAVAILABLE, true)
 const reloadPage = () => { if (navigator.onLine) window.location.reload() }
 
-/** Decides between the sign-in page and the website. While sign-in is off everything is open, with sample data. */
+/** Decides between the landing page, the sign-in page and the website. While sign-in is off everything is open, with sample data. */
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(signIn.on ? null : true)
+  const was = useRef(false) // signed in before: files chosen by a visitor stay, files of someone who signs out go
+  const path = normalisePath(window.location.pathname)
   // A file dropped beside the upload box: without this the browser leaves the website and opens the file
   useEffect(() => {
     const stay = (event: DragEvent) => event.preventDefault()
@@ -41,12 +45,15 @@ export function App() {
   useEffect(() => {
     if (!signIn.on) return
     void signIn.needed().then(needed => setSignedIn(!needed), () => setSignedIn(false))
-    return signIn.onChange(now => { if (!now) { forgetAll(); void forgetKept() } setSignedIn(now) })
+    return signIn.onChange(now => { if (!now && was.current) { forgetAll(); void forgetKept() } was.current = now; setSignedIn(now) })
   }, [])
+  if (path in legalPages) return <LegalPage path={path}/>
   if (signedIn === null) return <div className="app-shell"><main className="main"><p className="loading-note" role="status">Loading…</p></main></div>
   // Without internet the sign-in cannot be checked: that does not mean they are signed out
   if (!signedIn && signIn.on && !navigator.onLine) return <LoadError whole problem={noInternet} again={reloadPage}/>
+  if (path === '/welcome' || !signedIn && path === '/') return <LandingPage signedIn={signedIn}/>
   if (!signedIn) return <SignInPage/>
+  openAfterSignIn()
   return <Site/>
 }
 
@@ -70,7 +77,7 @@ function Site() {
     if (new URLSearchParams(window.location.search).get('new') === '1') window.history.replaceState({}, '', window.location.pathname)
   }
   function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); setVisit(count => count + 1); if (!upload.files.length) upload.saveIn(''); window.scrollTo(0, 0) }
-  const upload = useUpload(made => { waitsFromNow(made.id); remember(`report ${made.id}`, made); if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() })
+  const upload = useUpload(made => { waitsFromNow(made.id); remember(`report ${made.id}`, made); if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() }, () => navigate('/billing'))
 
   const segments = path.split('/').filter(Boolean)
   // /workspaces/one or /workspaces/one/reports/two. Anything longer is no page of ours

@@ -52,3 +52,5 @@ DONE: The upload box and the box to buy credits have the black chalk line of the
 DONE: A locked file asks for its password on the upload page, as soon as it is chosen (`web/src/features/upload/locked.ts`, `use-locks.ts`; Roshan, 29 December 2026). The browser tries the password itself (PDF with `pdfjs-dist`, Excel with our own check). One that works is tried on all the other files. Passwords stay in the memory of the page only. An old locked .xls cannot be tried here: the report maker does. Needs `FilesArrived` from branch1.
 
 DONE: Back from Google without signing in: the button works again. A file dropped beside the upload box no longer makes the browser leave the website. Escape and a click outside close the rename and delete boxes of a workspace (30 December 2026).
+
+DONE: Front page, policy pages and the new logo, made on `branch1`'s laptop (30 December 2026). `/` shows the front page when signed out and `/welcome` always; files can be chosen at once and sign-in is asked only at Generate; `/terms`, `/privacy`, `/refunds` and `/shipping` open for anyone. Needs branch1 (contract) and branch2 (Billing) in `main` first.

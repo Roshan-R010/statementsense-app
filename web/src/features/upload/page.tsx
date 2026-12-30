@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { errors } from '../../../../contracts/v2/samples'
 import { LIMITS } from '../../../../contracts/v2/types'
 import { Select } from '../../components/Dropdown'
 import { Icon } from '../../components/Icon'
+import { addFiles, sizeText } from './choose'
 import type { Lock } from './use-locks'
 import type { Upload } from './use-upload'
 
 type Props = { upload: Upload, workspaces: { id: string, name: string }[], first: boolean, onCreate: () => void, onBuy: () => void }
-
-function sizeText(bytes: number) { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB` }
 
 const about = (file: File, { state }: Lock) => ({ locked: 'Password needed', wrong: 'This password did not open it. Change it.', opened: `${sizeText(file.size)} · Password OK`, given: 'Password added' } as Partial<Record<Lock['state'], string>>)[state] ?? sizeText(file.size)
 
@@ -31,28 +29,13 @@ export default function UploadPage({ upload, workspaces, first, onCreate, onBuy 
   const [dragging, setDragging] = useState(false)
   const full = files.length >= LIMITS.filesPerReport
 
-  // Good files are kept even when others are refused. Each refused file is named.
   function add(chosen: File[]) {
     if (sent !== null) return
-    const next = [...files]
-    const refused: string[] = []
-    for (const file of chosen) {
-      const extension = `.${file.name.split('.').pop()?.toLowerCase()}`
-      if (!(LIMITS.fileTypes as readonly string[]).includes(extension)) refused.push(`${file.name}: ${errors.FILE_TYPE_NOT_SUPPORTED.message}`)
-      else if (file.size > LIMITS.maxFileBytes) refused.push(`${file.name}: ${errors.FILE_TOO_LARGE.message}`)
-      else if (file.size === 0) refused.push(`${file.name}: This file is empty.`)
-      else if (next.some(item => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified)) refused.push(`${file.name}: Already added.`)
-      else if (next.length >= LIMITS.filesPerReport) refused.push(`${file.name}: Not added. One report takes up to ${LIMITS.filesPerReport} statements.`)
-      else next.push(file)
-    }
+    const { next, refused } = addFiles(files, chosen)
     upload.choose(next); setProblems(refused)
   }
   const choose = () => input.current?.click()
-  async function generate() {
-    setProblems([])
-    const locked = await upload.generate()
-    if (locked) document.getElementById(`password-${files.indexOf(locked)}`)?.focus()
-  }
+  const generate = () => { setProblems([]); void upload.generate() }
 
   return <section className="upload-screen" aria-labelledby="upload-title">
     <div className="intro"><h1 id="upload-title">{first ? 'Analyse your first statement' : 'New analysis'}</h1></div>
