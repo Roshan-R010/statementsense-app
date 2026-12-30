@@ -11,7 +11,8 @@
   color: #fff;
 }
 .sidebar .brand { gap: 12px; padding: 0 10px 30px; font-size: 17px; }
-.sidebar .brand-mark { flex: none; width: 34px; height: 34px; background: #047857; color: #fff; }
+.brand img.brand-mark { display: block; border-radius: 0; }
+.sidebar .brand-mark { flex: none; width: 34px; height: 34px; background: transparent; }
 .sidebar nav { gap: 6px; }
 .sidebar .nav-item {
   min-height: 46px;
@@ -41,4 +42,5 @@
   }
   .sidebar .brand, .sidebar .sidebar-account { display: none; }
   .sidebar .nav-item { flex: 1; min-height: 50px; gap: 4px; padding: 4px 2px; font-size: 11px; white-space: nowrap; }
+  .mobile-brand { display: inline-flex; align-items: center; gap: 8px; }
 }

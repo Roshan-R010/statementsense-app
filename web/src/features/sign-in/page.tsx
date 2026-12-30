@@ -13,7 +13,7 @@ export default function SignInPage({ onContinue }: { onContinue?: () => void }) 
     if (!started) { setBusy(false); setProblem('Google sign-in could not be opened. Check your internet and try again.') }
   }
   return <main className="sign-in" aria-labelledby="sign-in-title">
-    <div className="brand"><span className="brand-mark"><Icon name="chart" size={18}/></span><span>StatementSense</span></div>
+    <div className="brand"><img className="brand-mark" src="/mark.svg" width="32" height="32" alt=""/><span>StatementSense</span></div>
     <div className="sign-in-card">
       <div className="sign-in-icon"><Icon name="enter" size={24}/></div>
       <h1 id="sign-in-title">{signIn.on ? 'Sign in' : 'Sign in with email'}</h1>
