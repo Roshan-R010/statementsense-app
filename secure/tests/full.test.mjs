@@ -36,7 +36,7 @@ before(async () => {
       const args = Object.entries(JSON.parse(body));
       try {
         const sql = `select ${path.split("/").pop()}(${args.map(([k], i) => `${k} => $${i + 1}`)}) r`;
-        return send(200, (await database.pool.query(sql, args.map(([k, v]) => (k === "p_files" ? JSON.stringify(v) : v)))).rows[0].r ?? null);
+        return send(200, (await database.pool.query(sql, args.map(([k, v]) => (["p_files", "p_passwords"].includes(k) ? JSON.stringify(v) : v)))).rows[0].r ?? null);
       } catch (e) { return send(400, { message: e.message, details: e.detail, code: e.code }); }
     }
     const file = path.split("/files/")[1];
@@ -68,11 +68,14 @@ async function person(credits = 1) {
     return r.status === 204 ? null : r.json();
   };
 }
-async function send(me, ...names) {
+const send = (me, ...names) => sendWith(me, {}, ...names);
+/** passwords: { name: password }, given before anything is read. */
+async function sendWith(me, passwords, ...names) {
   const data = names.map((n) => readFileSync(join(dir, n)));
   const { report, uploadUrls } = await me("POST", "/reports", { files: names.map((fileName, i) => ({ fileName, sizeBytes: data[i].length })), workspaceId: null, requestKey: randomUUID() });
   uploadUrls.forEach((url, i) => files.set(decodeURIComponent(new URL(url).pathname).split("/files/")[1], data[i]));
-  assert.equal((await me("POST", `/reports/${report.id}/uploaded`)).status, "queued");
+  const given = report.files.filter((f) => passwords[f.fileName]).map((f) => ({ fileId: f.id, password: passwords[f.fileName] }));
+  assert.equal((await me("POST", `/reports/${report.id}/uploaded`, given.length ? { passwords: given } : undefined)).status, "queued");
   return report.id;
 }
 const work = () => run(python, [here("one_job.py")], { timeout: 90_000, env: { ...process.env, ANALYSER_DIR, ANTHROPIC_API_KEY: "", SUPABASE_URL: address,
@@ -102,6 +105,13 @@ test("from file to report page and PDF; web code inside a statement does nothing
   await work();
   assert.equal((await c("GET", `/reports/${locked}`)).status, "ready");
   assert.deepEqual(await credits(c), { available: 0, held: 0 });
+});
+
+test("a password given with the file: the report is made without asking", async () => {
+  const me = await person();
+  const id = await sendWith(me, { "locked.xlsx": "pässword 1" }, "locked.xlsx");
+  await work();
+  assert.equal((await me("GET", `/reports/${id}`)).status, "ready");
 });
 
 test("broken and hostile files: a clear answer, the credit back, and the next person is served", async () => {

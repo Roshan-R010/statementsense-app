@@ -3,6 +3,7 @@
 Newest first. Only branch1 edits this file.
 Start each line with DONE, WAITING or REQUEST, then the step.
 
+- DONE: `POST /reports/:id/uploaded` also takes the passwords of locked files (`FilesArrived`), so a report starts without asking. `0009` is in the real database and the API is deployed (30 December 2026). The worker did not change.
 - DONE: `problem.missing` names the days no statement was given for ("April 2026"): nothing is wrong then. That month has `noStatement` in `cashflow` and no average counts it. It needs the new code in `Analyser` (combine.Gap): update `worker/ANALYSER_COMMIT` when that is committed.
 - DONE: reports are kept for 180 days, not 30 (Roshan, 27 December 2026). Uploaded statements still go as soon as the report is ready.
 - DONE: the worker keeps trying for a minute when the connection to Supabase drops, so a reading is not lost. Tested by cutting a real connection for 14 seconds.

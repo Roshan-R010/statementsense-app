@@ -55,7 +55,7 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 | `DELETE /api/workspaces/:id` | | nothing. Its reports go too: ask first |
 | `GET /api/workspaces/:id/reports` | `?cursor=` | `Page<Report>`, newest first |
 | `POST /api/reports` | `StartReport` | `StartedReport` |
-| `POST /api/reports/:id/uploaded` | | `Report` |
+| `POST /api/reports/:id/uploaded` | `FilesArrived`, or nothing | `Report` |
 | `GET /api/reports/:id` | | `Report` |
 | `POST /api/reports/:id/password` | `GivePassword` | `Report` |
 | `POST /api/reports/:id/retry` | | `Report`. Only when `error.retryable` |
@@ -76,7 +76,7 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 5. Open the workspace (`report.workspaceId`), or stay and show the stage. The person can leave the page.
 6. When the status is in `HAS_REPORT`, offer **Open report** and **Download**. The workspace name can be changed at any time.
 
-**A locked file.** Status `needs_password`: ask for the password of each file whose `state` is `needs_password` or `wrong_password`, one at a time. A password is also tried on the other locked files, so one is often enough.
+**A locked file.** Best: find it in the browser when the file is chosen, ask for its password there, and send it in step 4. Otherwise, or when that password was wrong: status `needs_password`: ask for the password of each file whose `state` is `needs_password` or `wrong_password`, one at a time. A password is also tried on the other locked files, so one is often enough.
 
 **A failed report.** `error.message` says why. The file whose `state` is `failed` is the one that stopped it. Offer to choose the files again.
 

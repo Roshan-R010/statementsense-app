@@ -27,7 +27,7 @@ async function supabase(url, { method, headers, body }) {
     const args = Object.entries(JSON.parse(body));
     const sql = `select ${pathname.split("/").pop()}(${args.map(([k], i) => `${k} => $${i + 1}`).join(", ")}) as r`;
     try {
-      const { r } = (await pool.query(sql, args.map(([k, v]) => (k === "p_files" ? JSON.stringify(v) : v)))).rows[0];
+      const { r } = (await pool.query(sql, args.map(([k, v]) => (["p_files", "p_passwords"].includes(k) ? JSON.stringify(v) : v)))).rows[0];
       return r === null || r === "" ? new Response(null, { status: 204 }) : json(r);
     } catch (e) { return json({ message: e.message, details: e.detail ?? null, code: e.code }, 400); }
   }
@@ -148,6 +148,21 @@ test("a password is sealed: only the worker's key opens it", async () => {
   assert.deepEqual([r.body.status, r.body.error], ["queued", null]);
   const { sealed } = (await pool.query("select sealed from sealed_passwords where file_id = $1", [fileId])).rows[0];
   assert.equal(privateDecrypt({ key: keys.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(sealed, "base64")).toString(), "pässword 1");
+});
+
+test("passwords sent with the files are sealed too, and bad ones refused", async () => {
+  const p = await person();
+  const { report, uploadUrls } = (await p.call("POST", "/reports", { files: [{ fileName: "a.pdf", sizeBytes: 9 }, { fileName: "b.pdf", sizeBytes: 9 }], workspaceId: null, requestKey: randomUUID() })).body;
+  for (const url of uploadUrls) stored.set(new URL(url).pathname.split("/files/")[1], 9);
+  const arrived = (body) => p.call("POST", `/reports/${report.id}/uploaded`, body);
+  const fileId = report.files[1].id;
+  for (const passwords of ["x", [null], [{ fileId }], [{ fileId, password: "" }], [{ fileId, password: "x".repeat(129) }], [{ fileId: randomUUID(), password: "x" }], Array(7).fill({ fileId, password: "x" })])
+    assert.match((await arrived({ passwords })).body.code, /^(INVALID_INPUT|NOT_FOUND)$/);
+  assert.equal((await p.call("GET", `/reports/${report.id}`)).body.status, "uploading");
+  assert.equal((await arrived({ passwords: [{ fileId, password: "pässword 1" }] })).body.status, "queued");
+  const { rows } = await pool.query("select file_id, sealed from sealed_passwords where file_id = any($1)", [report.files.map((f) => f.id)]);
+  assert.deepEqual(rows.map((x) => x.file_id), [fileId]);
+  assert.equal(privateDecrypt({ key: keys.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(rows[0].sealed, "base64")).toString(), "pässword 1");
 });
 
 const finished = { status: "ready_check", bank: "HDFC Bank", holder: "Asha / Traders", accountEnds: ["4821"], entryCount: 3, moneyIn: 500, moneyOut: 200,

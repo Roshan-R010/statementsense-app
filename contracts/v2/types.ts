@@ -218,6 +218,7 @@ export interface StartReport {
 }
 export interface StartedReport { report: Report; uploadUrls: (string | null)[] } // in the order of files. null: that file has already arrived
 export interface GivePassword { fileId: string; password: string } // also tried on the other locked files
+export interface FilesArrived { passwords?: GivePassword[] } // of the locked files, when they were asked for before sending
 export interface ReportPdf { url: string; expiresAt: string }
 export interface StartPayment {
   credits: number; // 1 to 100

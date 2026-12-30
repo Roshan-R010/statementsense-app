@@ -30,6 +30,10 @@ function text(value: unknown, longest: number, shown?: string): string {
   if (typeof value !== "string" || value.length < 1 || value.length > longest || /[\p{Cc}\p{Cs}]/u.test(value)) throw new Refused("INVALID_INPUT", shown);
   return value;
 }
+function filePassword(value: unknown): string {
+  if (typeof value !== "string" || !value || new TextEncoder().encode(value).length > 128) throw new Refused("INVALID_INPUT", "Enter the statement's password.");
+  return value;
+}
 function key(value: unknown): string {
   if (typeof value !== "string" || !/^[\w-]{8,100}$/.test(value)) throw new Refused("INVALID_INPUT");
   return value;
@@ -126,6 +130,9 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   });
   app.post("/reports/:id/uploaded", async (c) => {
     const who = { p_user: c.var.user, p_id: uuid(c.req.param("id")) };
+    const { passwords = [] } = (await c.req.text()) ? await body(c.req) : {}; // for locked files, when the website already asked
+    if (!Array.isArray(passwords) || passwords.length > LIMITS.filesPerReport) throw new Refused("INVALID_INPUT");
+    const given = passwords.map((p: { fileId?: unknown; password?: unknown } | null) => ({ fileId: uuid(p?.fileId), password: filePassword(p?.password) }));
     const { files, status } = await c.var.db.run<{ files: { path: string | null; fileName: string }[]; status: string }>("api_report_uploads", who);
     if (status === "uploading") {
       await Promise.all(files.map(async ({ path, fileName }) => {
@@ -135,16 +142,15 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
         if (size > LIMITS.maxFileBytes) throw new Refused("FILE_TOO_LARGE");
       }));
     }
-    return c.json(withError<Report>(await c.var.db.run("api_report_uploaded", who)));
+    const sealed = await Promise.all(given.map(async ({ fileId, password }) => ({ fileId, sealed: await c.var.db.seal(password) })));
+    return c.json(withError<Report>(await c.var.db.run("api_report_uploaded", { ...who, p_passwords: sealed })));
   });
   app.get("/reports/:id", async (c) =>
     c.json(withError<Report>(await c.var.db.run("api_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));
   app.post("/reports/:id/password", async (c) => {
     const { fileId, password } = await body(c.req);
-    if (typeof password !== "string" || !password || new TextEncoder().encode(password).length > 128)
-      throw new Refused("INVALID_INPUT", "Enter the statement's password.");
     return c.json(withError<Report>(await c.var.db.run("api_give_password",
-      { p_user: c.var.user, p_id: uuid(c.req.param("id")), p_file: uuid(fileId), p_sealed: await c.var.db.seal(password) })));
+      { p_user: c.var.user, p_id: uuid(c.req.param("id")), p_file: uuid(fileId), p_sealed: await c.var.db.seal(filePassword(password)) })));
   });
   app.post("/reports/:id/retry", async (c) =>
     c.json(withError<Report>(await c.var.db.run("api_retry_statement", { p_user: c.var.user, p_id: uuid(c.req.param("id")) }))));

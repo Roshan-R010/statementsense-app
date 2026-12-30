@@ -228,6 +228,22 @@ test("a failed reading returns the credit once; a retry holds it again and can b
   await refuses(fn("api_retry_statement", p, s.id), "INVALID_INPUT");
 });
 
+test("passwords sent with the files: the reader gets them the first time, and only for this report's files", async () => {
+  const [p, other] = [await person(), await person()];
+  const { report: r } = await startMany(p, ["a.pdf", "b.pdf", "open.pdf"]);
+  const { report: theirs } = await startMany(other, ["x.pdf"]);
+  const send = (...list) => fn("api_report_uploaded", p, r.id, JSON.stringify(list.map(([f, sealed]) => ({ fileId: f.id, sealed }))));
+  await refuses(send([r.files[0], "one"], [theirs.files[0], "x"]), "INVALID_INPUT");
+  assert.deepEqual([(await get(p, r.id)).status, await balance(p)], ["uploading", { available: 1, held: 0 }]);
+  assert.equal((await one("select count(*)::int n from sealed_passwords x join statement_files f on f.id = x.file_id where f.statement_id = any($1)", [[r.id, theirs.id]])).n, 0);
+  assert.equal((await send([r.files[0], "one"], [r.files[1], "two"])).status, "queued");
+  await send([r.files[0], "later"]);  // told twice: the first counts
+  const { job } = await work(good);
+  assert.deepEqual(job.files.map((f) => f.sealed), ["one", "two", null]);
+  assert.deepEqual([(await get(p, r.id)).status, await balance(p)], ["ready", { available: 0, held: 0 }]);
+  assert.equal((await one("select count(*)::int n from sealed_passwords x join statement_files f on f.id = x.file_id where f.statement_id = $1", [r.id])).n, 0);
+});
+
 test("a locked file keeps the same credit held; three wrong passwords return it", async () => {
   const p = await person();
   const s = await queued(p);
