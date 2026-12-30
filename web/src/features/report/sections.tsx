@@ -102,7 +102,7 @@ export function Returns({ page, details: { returns, sentBack }, old }: SectionPr
         <td>{item.bankWords}{(item.chequeNo || deposited(item)) && <small>{[item.chequeNo && `Cheque ${item.chequeNo}`, deposited(item) && 'deposited by the borrower'].filter(Boolean).join(', ')}</small>}</td></tr>)]
     })}</Table> : <None>No cheque or ECS payment came back.</None>}
     {onlyCharge.map((item, i) => <p key={i} className="rp-foot">For the {day(item.date)} return, the statement shows only the {rupees(item.charge)} return charge.{item.countedIn !== item.date.slice(0, 7) && ` The payment came back in ${monthYear(item.countedIn)}.`}</p>)}
-    {sentBack.length > 0 && <><h2>Transfers sent back</h2><p className="rp-under">NEFT, IMPS and other transfers that were reversed. They are not counted as returns.</p>
+    {sentBack.length > 0 && <><h2>Transfers sent back, not counted as returns</h2>
       <Table columns={[['Date', '', 14], ['Money in', 'n', 14], ['Money out', 'n', 16], ['Reason', 'w', 24], ['Bank’s words', '', 32]]}>{sentBack.map((item, i) => <tr key={i}><td>{day(item.date)}</td><td className="n plus">{item.moneyIn ? exact(item.moneyIn) : ''}</td><td className="n"><b>{item.moneyOut ? exact(item.moneyOut) : ''}</b></td><td className="w">{item.reason || 'Not stated'}</td><td>{item.bankWords}</td></tr>)}</Table></>}
   </>
 }

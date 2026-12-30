@@ -2,7 +2,7 @@
 .sign-in::before, .sign-in::after { position: absolute; top: calc(var(--screen) * .15); left: 50%; width: 1330px; height: 1330px; border: 2px solid #ffffff80; border-radius: 50%; transform: translateX(-50%); content: ''; mask-image: linear-gradient(#000, transparent 42%); pointer-events: none; }
 .sign-in::after { top: calc(var(--screen) * .32); width: 1060px; height: 1060px; }
 .sign-in .brand { position: absolute; top: 30px; left: 34px; padding: 0; }
-.sign-in .brand-mark { background: #047857; }
+.sign-in .brand-mark { background: transparent; }
 .sign-in-card { position: relative; z-index: 1; width: min(100%, 412px); padding: 36px 35px 34px; border: 1px solid #ffffffb0; border-radius: 26px; background: linear-gradient(180deg, #edfaf5, #f8faf9); box-shadow: 0 24px 60px #2f806630; text-align: center; }
 .sign-in-icon { display: grid; width: 56px; height: 56px; margin: 0 auto 18px; place-items: center; border-radius: 16px; background: #f8fbfa; box-shadow: 0 6px 16px #2f806626; }
 .sign-in-card h1 { margin: 0 0 24px; font-size: 23px; }
@@ -16,3 +16,5 @@
 .sign-in-card input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #0f172a; font-size: 15px; }
 .sign-in-card label:focus-within { outline: 3px solid #34a07c; outline-offset: 2px; }
 @media (max-width: 750px) { .sign-in .brand { display: flex; top: 24px; left: 20px; } }
+.sign-in a { color: inherit; }
+.sign-in .brand { text-decoration: none; }
