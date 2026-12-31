@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createServer, type Plugin, type ResolvedConfig } from 'vite'
+import { createServer, loadEnv, type Plugin, type ResolvedConfig } from 'vite'
 
 type Ready = typeof import('./src/ready-made')
 const safe = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -21,9 +22,17 @@ const hidden = (html: string) => inHead(html, 'StatementSense', '<meta name="rob
 // "/" is the app for someone who is signed in: they do not see the front page for a moment first. Same rule as App.tsx
 const forApp = `<script>try{if(/[?&]code=/.test(location.search)||Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token$/.test(k)}))document.getElementById('root').textContent=''}catch(e){}</script>`
 
+/** What the browser may load and send on our pages. Something else that got into a page does not run and cannot send anything away. */
+function rules(pages: string[], supabase: string) {
+  const own = new Set(pages.flatMap(html => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`)))
+  return [`default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval' ${[...own].join(' ')}`, `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`, `font-src 'self' data: https://fonts.gstatic.com`,
+    `img-src 'self' data: blob:`, `connect-src 'self' ${supabase}`.trim(), `worker-src 'self' blob:`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ')
+}
+
 /**
  * After building, dist holds one finished HTML file for each public page (index.html, pricing.html ...), robots.txt and sitemap.xml.
  * app.html is for every other address of the app (/workspaces/..., /billing, /sign-in): the host must answer with it there.
+ * _headers tells the host what to send with every page.
  * SITE_URL is the address the website will have. While developing only the lines in the head are filled in.
  */
 export function publicPages(): Plugin {
@@ -52,6 +61,16 @@ export function publicPages(): Plugin {
           const page = `${shell.slice(0, start)}<div id="root">${ready.pageHtml(path)}</div>${path === '/' ? forApp : ''}${shell.slice(end)}`
           writeFileSync(join(out, path === '/' ? 'index.html' : `${path.slice(1)}.html`), head(page, ready, path, site))
         }
+        const pages = readdirSync(out).filter(name => name.endsWith('.html')).map(name => readFileSync(join(out, name), 'utf8'))
+        writeFileSync(join(out, '_headers'), `/*
+  Content-Security-Policy: ${rules(pages, loadEnv(config.mode, config.root, 'VITE_').VITE_SUPABASE_URL ?? '')}
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+`)
         const addresses = [...new Set(Object.values(ready.heads).map(item => item.address))]
         writeFileSync(join(out, 'robots.txt'), `User-agent: *\nDisallow: /api/\n${site && `\nSitemap: ${site}/sitemap.xml\n`}`)
         if (site) writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${addresses.map(address => `  <url><loc>${site}${address}</loc></url>`).join('\n')}\n</urlset>\n`)
