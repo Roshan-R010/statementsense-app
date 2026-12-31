@@ -66,6 +66,9 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     if (!token) throw new Refused("NOT_SIGNED_IN");
     const db = new Supabase(c.env, send);
     const person = await db.user(token);
+    // Also from one account, however many addresses it uses
+    if (c.env.LIMITER && !(await c.env.LIMITER.limit({ key: `user:${person.id}` })).success)
+      throw new Refused("RATE_LIMITED", "Too many requests. Wait a minute and try again.");
     c.set("person", person);
     c.set("user", person.id);
     c.set("db", db);
@@ -76,7 +79,7 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   async function settle(c: { env: Env; var: { db: Supabase } }, payments: { id: string; linkId: string }[]): Promise<boolean> {
     let changed = false;
     for (const { id, linkId } of payments) {
-      const state = await new Razorpay(c.env.RAZORPAY_KEY_ID, c.env.RAZORPAY_KEY_SECRET, send).state(linkId);
+      const state = await new Razorpay(c.env, send).state(linkId);
       if (state === "pending") continue;
       await c.var.db.run("settle_payment", { p_id: id, p_status: state });
       changed = true;
@@ -182,7 +185,7 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     const { plan, requestKey } = await body(c.req);
     const chosen = PLANS.find((p) => p.id === plan);
     if (!chosen) throw new Refused("INVALID_INPUT", "Choose one of the plans.");
-    const razorpay = new Razorpay(c.env.RAZORPAY_KEY_ID, c.env.RAZORPAY_KEY_SECRET, send); // first: no keys, no payment row
+    const razorpay = new Razorpay(c.env, send); // first: no keys, no payment row
     let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_plan: chosen.id, p_request_key: key(requestKey) });
     if (started.payment.status === "pending" && !started.checkoutUrl) {
       // If this fails nothing is charged, and the same requestKey tries again

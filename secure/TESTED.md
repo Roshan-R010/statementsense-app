@@ -33,6 +33,8 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | "The file has arrived" told 10 times | Read once, 1 credit | PASS |
 | Many uploads that are never finished | Only the last one stays. 60 files an hour at most | PASS |
 | 400 requests at once from one place, in Cloudflare's engine on the laptop | About 300 a minute answered, the rest refused before Supabase is asked | PASS, tried 27 Dec |
+| Paying with Razorpay's test card on the website | Test keys sell nothing unless the website is on our own computer | PASS |
+| Too many requests from one account through many addresses | Refused, counted for the account too | PASS |
 | More than 30 readings a day, also by deleting them in between | Refused until tomorrow | PASS |
 
 ## Several files in one report
@@ -73,6 +75,10 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Saying 9 bytes but sending 21 MB | Refused when it arrives. Supabase also refuses over 20 MB | PASS, LIVE |
 | Random bytes, an empty PDF, half a PDF, a web page named `.pdf` | "Could not be read", credit back, next person is served | PASS |
 | A small Excel file that opens to 400 MB | Refused, credit back | PASS |
+| A letter, a price list, a loan schedule | "Does not look like a bank statement", credit back, Claude is not asked | PASS |
+| A scan or a photo | "No scans or photos", in the browser before anything is sent, and again at the report maker | PASS, tried in the browser 31 Dec |
+| A PDF that starts a program, or opens to more than 100 MB (also when packed twice) | "Not safe to open", credit back | PASS |
+| 3 such files in 24 hours, also after deleting the reports | Uploads stop for an hour. 6 in a day: for 24 hours. A right statement starts the count again | PASS |
 | Web code inside a statement (customer or party name) | Shown as plain text, nothing is run or fetched | PASS |
 | Database commands typed as a name, broken letters, very long text | Stored as plain text, or refused | PASS |
 | A file that never finishes reading | Stopped after 15 minutes, credit back | PASS |

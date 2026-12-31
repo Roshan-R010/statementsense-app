@@ -13,11 +13,14 @@ from analyser.sections.suspicion import check_pages, gap_amount, opening_differs
 from cloud_worker.details import day, details, flags, paise
 
 STATUS = {service.OK: "ready", service.CHECK: "ready_check", service.SUSPICIOUS: "ready_suspicious"}
+WRONG_FILE = {service.NOT_STATEMENT: "NOT_A_STATEMENT", service.SCAN: "SCAN_NOT_SUPPORTED", service.UNSAFE: "FILE_NOT_SAFE"}
 MOST = 50  # places and parties listed
 
 
 def failed(outcome) -> str:
     """Why a statement cannot go into a report: an ErrorCode."""
+    if outcome.status in WRONG_FILE:
+        return WRONG_FILE[outcome.status]
     unknown = outcome.status == service.REJECTED and (outcome.loaded is None or not outcome.loaded.check.rows_checked
                                                       or outcome.loaded.statement.bank == service.UNKNOWN)
     return "FORMAT_NOT_SUPPORTED" if unknown else "STATEMENT_UNREADABLE"
