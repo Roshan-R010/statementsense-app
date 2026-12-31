@@ -14,6 +14,7 @@ Takes one waiting report at a time, reads its 1 to 6 files with the `Analyser` c
 | `ANALYSER_DIR` | Where `Analyser` is |
 | `HEAVY_LOCK` | A file that the Telegram bot locks too (the same setting in its `.env`), so that one works at a time. Without it the worker does not start |
 | `ANTHROPIC_API_KEY`, `AI_RUPEES_A_DAY` | Claude for layouts we do not know. Without a limit it is off |
+| `AI_MEMORY` | A folder of its own, where the core keeps Claude's answers so that the same page is never paid for twice |
 
 **Shared lock with the Telegram bot:** the worker waits as long as the bot works. The bot waits 2 minutes at most, then goes ahead beside us, so the worker also needs its memory limit. Do not run this on the bot's server before the bot there has the lock too. The core's AI self-fix is not used.
 
