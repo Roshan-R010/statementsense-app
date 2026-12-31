@@ -20,7 +20,7 @@ export const errors: Record<ErrorCode, ApiError> = {
   FORMAT_NOT_SUPPORTED: err("FORMAT_NOT_SUPPORTED", "This statement format is not supported yet, so no report was made. Your credit was returned."),
   DIFFERENT_BANKS: err("DIFFERENT_BANKS", "These statements are from different banks. Make one report for each bank."),
   INSUFFICIENT_CREDITS: err("INSUFFICIENT_CREDITS", "You need 1 credit to do this."),
-  REPORT_IN_PROGRESS: err("REPORT_IN_PROGRESS", "Another report is being made. Wait until it is ready."),
+  REPORT_IN_PROGRESS: err("REPORT_IN_PROGRESS", "5 reports are already being made. Try again when one is ready."),
   RATE_LIMITED: err("RATE_LIMITED", "That is a lot of uploads for one day. Try again tomorrow.", true),
   SERVICE_UNAVAILABLE: err("SERVICE_UNAVAILABLE", "Something went wrong on our side. Try again soon.", true),
 };
