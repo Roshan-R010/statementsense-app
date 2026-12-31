@@ -73,7 +73,7 @@ def _close_files(libc, readable: list[str], folder: Path) -> None:
     def allow(path: str, what: int) -> None:
         try:
             fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
-        except (FileNotFoundError, NotADirectoryError):
+        except (FileNotFoundError, NotADirectoryError, PermissionError):  # not there, or closed to us already
             return
         try:
             if not stat.S_ISDIR(os.fstat(fd).st_mode):

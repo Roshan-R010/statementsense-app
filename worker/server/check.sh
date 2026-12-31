@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tries the worker's parts on this server with an invented statement, before it is started. Needs no keys, changes nothing.
 set -euo pipefail
+cd /  # the worker's user cannot read the folder this is started from
 base=/opt/statementsense lock=/var/lib/statementsense/heavy.lock
 as_worker() { sudo -u ssworker env HOME=/var/lib/statementsense/home PYTHONDONTWRITEBYTECODE=1 "$@"; }
 
