@@ -20,9 +20,15 @@ Each feature can provide `src/features/<name>/page.tsx` with a default React com
 
 ## Putting it online
 
-The website runs on Cloudflare (`wrangler.jsonc`). `host/worker.ts` hands `/api` to our API and opens the app at its own addresses. The build writes the browser's security rules (`dist/_headers`): a new outside address, such as a font, must be added in `public-pages.ts`.
+The website runs at https://statementsense.pages.dev, the Cloudflare Pages project `statementsense` (`wrangler.jsonc`). It takes the place of the first landing page there, from the `statementsense-website` repository. `host/serve.ts` hands `/api` to our API and opens the app at its own addresses. The build writes the browser's security rules: a new outside address, such as a font, must be added in `public-pages.ts`.
 
-- Try it, uploads nothing: `SITE_URL=https://the-address npm run host`
-- Put it online: `SITE_URL=https://the-address npm run host -- --live`. It refuses changes that are not in `main`, sample data, and keys in the website, and tries the addresses afterwards.
+- Try it, uploads nothing: `npm run host`
+- Put it online: `npm run host -- --live`. It refuses changes that are not in `main`, sample data, and keys in the website, and tries the addresses afterwards.
+- Something wrong: in Cloudflare, the project's Deployments keep every older version. "Rollback" brings one back.
 
-The first time, or with a new address, also (branch1): `APP_URL` in `statementsense-app/.env`, `node local-settings.mjs` and `npx wrangler secret bulk .dev.vars` in `api/`; the address in Supabase (Authentication, URL Configuration: Site URL, and Redirect URLs with `/**`); the Google sign-in published; the worker running on the server.
+The first time:
+
+1. In Cloudflare, the project's Settings, Build, Branch control: turn off automatic deployments, or a push to `statementsense-website` puts the old page back.
+2. branch1: `APP_URL=https://statementsense.pages.dev` in `statementsense-app/.env`, then `node local-settings.mjs` and `npx wrangler secret bulk .dev.vars` in `api/`.
+3. In Supabase, Authentication, URL Configuration: the address as Site URL, and with `/**` in Redirect URLs.
+4. The Google sign-in published, and the worker running on the server.

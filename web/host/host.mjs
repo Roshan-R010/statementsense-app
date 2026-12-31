@@ -1,12 +1,13 @@
-// Puts the website online. SITE_URL=https://the-address npm run host          builds and checks, uploads nothing
-//                          SITE_URL=https://the-address npm run host -- --live   also uploads it, and tries it there
+// Puts the website online.  npm run host            builds and checks, uploads nothing
+//                           npm run host -- --live  also uploads it, and tries it there
+// SITE_URL is for another address, once there is one.
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
-const site = (process.env.SITE_URL ?? '').replace(/\/+$/, ''), live = process.argv.includes('--live')
+const site = (process.env.SITE_URL || 'https://statementsense.pages.dev').replace(/\/+$/, ''), live = process.argv.includes('--live')
 const stop = why => { console.error(`STOP: ${why}`); process.exit(1) }
 const out = command => execSync(command, { encoding: 'utf8' }).trim()
-const run = command => execSync(command, { stdio: 'inherit' })
+const run = command => execSync(command, { stdio: 'inherit', env: { ...process.env, SITE_URL: site } })
 
 if (!/^https:\/\/[a-z0-9.-]+$/.test(site)) stop('SITE_URL must be the address, such as https://statementsense.in')
 const settings = existsSync('.env.local') ? readFileSync('.env.local', 'utf8') : ''
@@ -23,8 +24,8 @@ for (const [what, found] of [['a secret key', /sb_secret_\w{8}|rzp_(live|test)_\
   if (found.test(texts)) stop(`the website holds ${what}`)
 if (!readFileSync('dist/sitemap.xml', 'utf8').includes(`<loc>${site}/</loc>`)) stop('the sitemap has another address')
 
-run(`npx wrangler deploy${live ? '' : ' --dry-run'}`)
 if (!live) { console.log('READY. Nothing was uploaded.'); process.exit(0) }
+run('npx wrangler pages deploy --branch main')
 
 const wrong = []
 for (const [path, status] of [['/', 200], ['/pricing', 200], ['/sample-report', 200], ['/privacy', 200], ['/billing', 200], ['/workspaces/a', 200], ['/nothing', 404], ['/assets/none.js', 404], ['/api/account', 401], ['/robots.txt', 200], ['/sitemap.xml', 200]]) {
