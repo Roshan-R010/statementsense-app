@@ -51,7 +51,7 @@ before(async () => {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   address = `http://127.0.0.1:${server.address().port}`;
   await run(python, [here("make_files.py"), dir, `${address}/spy`], { timeout: 60_000, env: { ...process.env, ANALYSER_DIR } });
-  assert.ok(spied > 0, "the trap works");
+  assert.equal(spied, 1, "the trap works: the ordinary browser reached it, the report's printer did not");
   spied = 0;
   database = await startDatabase();
 });

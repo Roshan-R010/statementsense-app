@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -20,6 +21,8 @@ import httpx
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
+from cloud_worker import closed
+from cloud_worker.claude import Claude
 from cloud_worker.store import Store
 from cloud_worker.turn import my_turn, open_lock
 
@@ -28,7 +31,10 @@ IDLE_SECONDS = 3
 CLEAN_EVERY = 300
 ALIVE_EVERY = 30  # the database gives a job to someone else after 5 silent minutes
 LONGEST = 15 * 60
-KEPT_FROM_CHILD = ("SUPABASE_", "WORKER_", "DATABASE_URL")  # the process that opens strangers' files never sees our keys
+STAGES = ("learning_format", "building_report")
+ENDS = ("ready", "ready_check", "ready_suspicious", "needs_password", "failed")
+MOST_DISK = 1000 * closed.MB
+KEPT_FROM_CHILD = ("SUPABASE_", "WORKER_", "DATABASE_URL", "ANTHROPIC_", "AI_", "HEAVY_LOCK")  # the process that opens strangers' files never sees our keys
 
 
 class Worker:
@@ -37,6 +43,7 @@ class Worker:
         self.lock = lock
         self.store, self.key, self.analyser = store, private_key, analyser
         self.ai_rupees_a_day, self.longest = ai_rupees_a_day, longest
+        self.claude: Claude | None = None  # of the report being made
         self.command = command or [sys.executable, "-m", "cloud_worker.read_one"]
 
     def open_password(self, sealed: str | None) -> str:
@@ -52,6 +59,7 @@ class Worker:
         me = {"p_job": job["job"], "p_attempt": job["attempt"]}
         with tempfile.TemporaryDirectory(prefix="statement-", ignore_cleanup_errors=True) as tmp:
             folder = Path(tmp)
+            self.claude = None
             try:
                 with my_turn(self.lock, lambda: self.store.run("job_alive", **me, p_stage=None)) as mine:
                     result = self.read(job, me, folder) if mine else None
@@ -66,7 +74,9 @@ class Worker:
             if result is None:
                 log.info("job %s: no longer wanted", job["job"])
                 return True
+            result["aiPaise"] = self.claude.paise if self.claude else 0  # also when it crashed: the day's limit counts it
             path = None
+            result.pop("reportPath", None)  # where a report is kept is never the box's to say
             if result["status"].startswith("ready"):
                 path = result["reportPath"] = f"{job['user']}/reports/{job['report']}-{job['attempt']}.pdf"
                 self.store.upload(path, folder / "report.pdf")
@@ -86,34 +96,64 @@ class Worker:
         env = {k: v for k, v in os.environ.items() if not k.startswith(KEPT_FROM_CHILD)}
         env["PYTHONPATH"] = os.pathsep.join([str(self.analyser), str(Path(__file__).parents[1])])
         env["PYTHONIOENCODING"] = "utf-8"
-        if job["aiPaiseToday"] >= self.ai_rupees_a_day * 100:
-            env.pop("ANTHROPIC_API_KEY", None)
-        # Its output is thrown away: an error text can hold customer data
+        left = self.ai_rupees_a_day * 100 - job["aiPaiseToday"]
+        claude = self.claude = Claude(left) if os.environ.get("ANTHROPIC_API_KEY") and left > 0 else None
+        if claude:
+            env["ASK_CLAUDE"] = "1"
+        before = closed.adopt()
+        # Its output is thrown away, or read only for questions to Claude: an error text can hold customer data
         child = subprocess.Popen([*self.command, str(folder)], cwd=folder, env=env, stdin=subprocess.PIPE,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=os.name == "posix")
+                                 stdout=subprocess.PIPE if claude else subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=os.name == "posix")
+        talk = None
         try:
-            child.stdin.write(json.dumps(files).encode())
-            child.stdin.close()
-            return self.wait(child, me, folder)
+            child.stdin.write(json.dumps(files).encode() + b"\n")
+            child.stdin.flush()
+            if claude:
+                talk = threading.Thread(target=claude.serve, args=(child.stdout, child.stdin), daemon=True)
+                talk.start()
+            else:
+                child.stdin.close()
+            wanted = self.wait(child, me, folder)
         finally:
             stop(child)
+            closed.nothing_left(before)
+            if talk:
+                talk.join(5)
+        if not wanted:
+            return None
+        # Read only now: nothing is left that could still change it
+        result = json.loads(closed.read_plain(folder / "result.json"))
+        if result["status"] not in ENDS:
+            raise RuntimeError
+        if result["status"].startswith("ready"):
+            closed.read_plain(folder / "report.pdf")
+        return result
 
-    def wait(self, child: subprocess.Popen, me: dict, folder: Path) -> dict | None:
+    def wait(self, child: subprocess.Popen, me: dict, folder: Path) -> bool:
+        """Until it is done. False: the report was deleted meanwhile."""
         started = told = time.monotonic()
         shown = None
         while child.poll() is None:
             now = time.monotonic()
             if now - started > self.longest:
                 raise TimeoutError
-            stage = (folder / "stage").read_text() if (folder / "stage").exists() else None
+            if closed.used(folder) > MOST_DISK:
+                raise RuntimeError
+            try:
+                stage = closed.read_plain(folder / "stage", 100).decode("ascii", "replace")
+            except OSError:
+                stage = None
+            if stage not in STAGES:
+                stage = shown
             if stage != shown or now - told > ALIVE_EVERY:
                 if not self.store.run("job_alive", **me, p_stage=stage):
-                    return None
+                    return False
                 shown, told = stage, now
             time.sleep(0.2)
         if child.returncode:
             raise RuntimeError
-        return json.loads((folder / "result.json").read_text(encoding="utf-8"))
+        return True
 
     def clean(self) -> None:
         for _ in range(20):  # the rest next time: a file that will not go must not stop the reading
@@ -158,6 +198,9 @@ def hide_our_keys() -> None:
 
 def main() -> None:
     hide_our_keys()
+    if closed.LINUX:
+        subprocess.run([sys.executable, "-m", "cloud_worker.closed"], check=True, stdout=subprocess.DEVNULL)  # no box, no start
+    sys.path.append(os.environ["ANALYSER_DIR"])  # its questions to Claude (claude.py)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs addresses, and those hold file names
     key = serialization.load_der_private_key(base64.b64decode(os.environ["WORKER_PRIVATE_KEY"]), None)

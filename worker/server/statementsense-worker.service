@@ -27,6 +27,8 @@ OOMScoreAdjust=700
 OOMPolicy=continue
 Nice=10
 CPUWeight=20
+# Half a processor of the two is always the bot's
+CPUQuota=150%
 IOWeight=20
 TasksMax=200
 

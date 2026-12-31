@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, os.environ["ANALYSER_DIR"])
 from msoffcrypto.format.ooxml import OOXMLFile  # noqa: E402
 import openpyxl  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
 from analyser.report.render import print_pdf  # noqa: E402
 
 out, spy = Path(sys.argv[1]), sys.argv[2]
@@ -32,7 +33,11 @@ statement("april.pdf", month="04")
 statement("other_bank.pdf", bank="South Indian Bank Ltd, IFSC SIBL0000123")
 code = f'<img src="{spy}">'
 statement("webcode.pdf", holder=f"RAMESH {code}", party=f"NEFT-{code}", times=100)
-print_pdf(f"<body>{code}</body>", out / "trap.pdf")  # the trap does catch web code that is not made harmless
+print_pdf(f"<body>{code}</body>", out / "closed.pdf")  # the report's printer reaches nothing, even for this
+with sync_playwright() as p:  # an ordinary browser does: so the trap does catch web code that is not made harmless
+    browser = p.chromium.launch()
+    browser.new_page().set_content(code, wait_until="load")
+    browser.close()
 book = openpyxl.Workbook()
 for r in [("Karnataka Bank Ltd, IFSC KARB0000123",), ("Customer Name: RAMESH TRADERS",), ("A/c No: 123456789012",), tuple(HEAD), *ROWS]:
     book.active.append(r)
