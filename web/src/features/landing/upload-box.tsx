@@ -24,6 +24,6 @@ export function UploadBox({ files, onFiles, onGenerate, waiting }: { files: File
       </>}
     </div>
     {problems.length > 0 && <div className="try-problem" role="alert">{problems.map(text => <p key={text}>{text}</p>)}</div>}
-    <p className="try-note"><b>₹{PLANS[0].pricePaise / 100} for one report.</b> Your files stay in this browser until you sign in. <a href="/privacy">Privacy</a></p>
+    <p className="try-note"><b>₹{PLANS[0].pricePaise / 100} for one report, up to {LIMITS.filesPerReport} statements.</b> Your files stay in this browser until you sign in. <a href="/privacy">Privacy</a></p>
   </div>
 }

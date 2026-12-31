@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PlanId } from '../../../../contracts/v2/types'
+import { LIMITS, PLANS, type PlanId } from '../../../../contracts/v2/types'
 import { Icon } from '../../components/Icon'
 import { cameBackWithError } from '../sign-in/google'
 import { afterSignIn, keep, kept } from '../upload/kept'
 import { Analyses } from './analyses'
-import { AskToSignIn, billing, buyTitle, Plans } from './plans'
+import { AskToSignIn, billing, buyTitle, Plans, rupees } from './plans'
 import { PDF, Sheets } from './sample'
 import { Enter, Shell } from './shell'
 import { UploadBox } from './upload-box'
@@ -83,9 +83,9 @@ export default function LandingPage({ signedIn }: { signedIn: boolean }) {
       </section>
 
       <section className="pricing" id="pricing" aria-labelledby="pricing-title">
-        <h2 id="pricing-title">Straightforward plans.</h2>
+        <h2 id="pricing-title">{rupees(PLANS[0].pricePaise)} for up to {LIMITS.filesPerReport} statements.</h2>
         <Plans onBuy={buy}/>
-        <p className="pricing-note">One report takes up to 6 statements of one bank. Unused reports end after 30 days. Nothing renews by itself. <a href="/pricing">Which plan fits?</a></p>
+        <p className="pricing-note">One report takes up to {LIMITS.filesPerReport} statements of one bank. Unused reports end after 30 days. Nothing renews by itself. <a href="/pricing">Which plan fits?</a></p>
       </section>
 
       <section className="safe" aria-labelledby="safe-title">

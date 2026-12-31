@@ -17,7 +17,7 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
     <main id="main">
       <section className="pricing" aria-labelledby="page-title">
         <h1 id="page-title">Bank statement analysis pricing.</h1>
-        <p className="page-text">One report is {rupees(single.pricePaise)}. Nothing renews by itself.</p>
+        <p className="page-text">{rupees(single.pricePaise)} for one report, up to {LIMITS.filesPerReport} statements of one bank. Nothing renews by itself.</p>
         <Plans onBuy={buy}/>
       </section>
       <section className="analysis"><h2>Which one fits?</h2>
