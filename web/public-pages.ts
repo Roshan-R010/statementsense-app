@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { build as bundle } from 'esbuild'
 import { createServer, loadEnv, type Plugin, type ResolvedConfig } from 'vite'
 
 type Ready = typeof import('./src/ready-made')
@@ -32,7 +33,7 @@ function rules(pages: string[], supabase: string) {
 /**
  * After building, dist holds one finished HTML file for each public page (index.html, pricing.html ...), robots.txt and sitemap.xml.
  * app.html is for every other address of the app (/workspaces/..., /billing, /sign-in): the host must answer with it there.
- * _headers tells the host what to send with every page.
+ * For Cloudflare: _worker.js (host/worker.ts, with the rules for the browser), 404.html, _headers and _routes.json.
  * SITE_URL is the address the website will have. While developing only the lines in the head are filled in.
  */
 export function publicPages(): Plugin {
@@ -62,15 +63,12 @@ export function publicPages(): Plugin {
           writeFileSync(join(out, path === '/' ? 'index.html' : `${path.slice(1)}.html`), head(page, ready, path, site))
         }
         const pages = readdirSync(out).filter(name => name.endsWith('.html')).map(name => readFileSync(join(out, name), 'utf8'))
-        writeFileSync(join(out, '_headers'), `/*
-  Content-Security-Policy: ${rules(pages, loadEnv(config.mode, config.root, 'VITE_').VITE_SUPABASE_URL ?? '')}
-  Strict-Transport-Security: max-age=31536000
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
-`)
+        const headers = { 'Content-Security-Policy': rules(pages, loadEnv(config.mode, config.root, 'VITE_').VITE_SUPABASE_URL ?? ''), 'Strict-Transport-Security': 'max-age=31536000',
+          'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' }
+        writeFileSync(join(out, '404.html'), hidden(shell))
+        writeFileSync(join(out, '_headers'), `/*\n  X-Content-Type-Options: nosniff\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`)
+        writeFileSync(join(out, '_routes.json'), JSON.stringify({ version: 1, include: ['/*'], exclude: ['/assets/*', '/report/*'] }))
+        await bundle({ entryPoints: [join(config.root, 'host/worker.ts')], outfile: join(out, '_worker.js'), bundle: true, format: 'esm', target: 'es2022', define: { RULES: JSON.stringify(headers) }, logLevel: 'warning' })
         const addresses = [...new Set(Object.values(ready.heads).map(item => item.address))]
         writeFileSync(join(out, 'robots.txt'), `User-agent: *\nDisallow: /api/\n${site && `\nSitemap: ${site}/sitemap.xml\n`}`)
         if (site) writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${addresses.map(address => `  <url><loc>${site}${address}</loc></url>`).join('\n')}\n</urlset>\n`)
