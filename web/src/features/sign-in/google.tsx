@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { signIn } from '../../backend'
 
 /** Google sends a cancelled or refused sign-in back with "error" in the address. */
-export const cameBackWithError = () => signIn.on && /[?&#]error=/.test(window.location.search + window.location.hash)
+export const cameBackWithError = () => signIn.on && typeof window !== 'undefined' && /[?&#]error=/.test(window.location.search + window.location.hash)
 
 /** first: what must be done before leaving for Google. */
 export function GoogleButton({ first }: { first?: () => Promise<void> }) {

@@ -19,8 +19,8 @@ const analyses: { title: string, tag: string, tone: 'good' | 'bad' | 'calm', say
     <List head={['Paid to', 'Amount', 'Pattern', 'Times']} rows={[['Northfield Supplies', '₹47,200', 'About monthly', '5'], ['Selvi K', '₹16,000', 'Monthly, 1st', '3'], ['Anbu S', '₹14,500', 'Monthly, 1st', '3']]}/> },
   { title: 'Who pays in. Who gets paid.', tag: 'Parties', tone: 'calm', says: 'The largest in October.', card:
     <List head={['Paid in', 'Amount', 'Paid out', 'Amount ']} rows={[['Kaveri Textiles', '₹2,46,450', 'Prime Dyeing Works', '₹2,05,000'], ['Sri Balaji Agencies', '₹2,06,850', 'Northfield Supplies', '₹1,29,200']]}/> },
-  { title: 'Something doesn’t add up? You’ll know.', tag: 'Problem', tone: 'bad', says: 'Check this statement by hand before you trust it.', card:
-    <Facts row={[['Where', 'october.pdf, page 3'], ['Date', '19 Nov'], ['Should be', '₹1,25,590'], ['Printed', '₹1,25,000'], ['Gap', '₹590', true]]}/> },
+  { title: 'Something doesn’t add up? You’ll know.', tag: 'Problem', tone: 'bad', says: 'From another invented statement: check it by hand.', card:
+    <Facts row={[['Where', 'november.pdf, page 3'], ['Date', '19 Nov'], ['Should be', '₹1,25,590'], ['Printed', '₹1,25,000'], ['Gap', '₹590', true]]}/> },
 ]
 
 export function Analyses() {
