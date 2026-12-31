@@ -8,7 +8,7 @@ import type { Upload } from './use-upload'
 
 type Props = { upload: Upload, workspaces: { id: string, name: string }[], first: boolean, onCreate: () => void, onBuy: () => void }
 
-const about = (file: File, { state }: Lock) => ({ locked: 'Password needed', wrong: 'This password did not open it. Change it.', opened: `${sizeText(file.size)} · Password OK`, given: 'Password added' } as Partial<Record<Lock['state'], string>>)[state] ?? sizeText(file.size)
+const about = (file: File, { state }: Lock) => ({ locked: 'Password needed', wrong: 'This password did not open it. Change it.', opened: `${sizeText(file.size)} · Password OK`, given: 'Password added', scan: 'No scans or photos. Add the PDF from your bank.' } as Partial<Record<Lock['state'], string>>)[state] ?? sizeText(file.size)
 
 /** The box beside a locked file. It stays while a password is being tried, and goes when the file opens. */
 function PasswordBox({ file, id, lock, off, give }: { file: File, id: string, lock: Lock, off: boolean, give: Upload['givePassword'] }) {

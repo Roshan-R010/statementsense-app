@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Report } from '../../../../contracts/v2/types'
 import { backend, problemOf } from '../../backend'
-import type { Problem } from '../../backend/backend'
+import { Problem } from '../../backend/backend'
 import { keep, kept } from './kept'
 import { useLocks } from './use-locks'
 
@@ -42,6 +42,8 @@ export function useUpload(onStarted: (report: Report) => void, onNoCredits: () =
     starting.current = true
     const without = await locks.missing(files).finally(() => { starting.current = false })
     if (without) { setTimeout(() => document.getElementById(`password-${files.indexOf(without)}`)?.focus(), 50); return } // the box may still have to be drawn
+    const scan = locks.scan(files)
+    if (scan) return setFailure(new Problem({ code: 'FILE_TYPE_NOT_SUPPORTED', message: `No scans or photos. Remove ${scan.name} and add the original PDF from your bank.`, retryable: false }))
     const about = JSON.stringify([workspaceId, files.map(file => [file.name, file.size, file.lastModified])])
     const before = request.current.about !== about && request.current.key || null // other files than those that were not sent completely
     if (request.current.about !== about) request.current = { about, key: crypto.randomUUID() }
