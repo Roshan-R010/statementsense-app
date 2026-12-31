@@ -35,8 +35,10 @@ const known = note.read('chosen-files')
 const tab = known !== null && note.read('left-page') !== null ? known : crypto.randomUUID()
 note.write('chosen-files', tab)
 note.write('left-page', null)
-window.addEventListener('pagehide', () => note.write('left-page', '1'))
-window.addEventListener('pageshow', () => note.write('left-page', null))
+if (typeof window !== 'undefined') { // not while the public pages are being built
+  window.addEventListener('pagehide', () => note.write('left-page', '1'))
+  window.addEventListener('pageshow', () => note.write('left-page', null))
+}
 if (known !== null && known !== tab) void inStore(store => {
   const first = store.get(known)
   first.onsuccess = () => { if (first.result) store.put({ ...first.result, about: '', key: '', start: false }, tab) }

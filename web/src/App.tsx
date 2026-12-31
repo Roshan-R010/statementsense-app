@@ -5,8 +5,8 @@ import { Problem } from './backend/backend'
 import { errors } from '../../contracts/v2/samples'
 import { ErrorPage, Guard, LoadError } from './components/ErrorPage'
 import { Icon } from './components/Icon'
-import LandingPage from './features/landing/page'
-import { LegalPage, legalPages } from './features/landing/legal'
+import { titleOf } from './features/landing/heads'
+import { isPublic, PublicPage } from './features/landing/public'
 import SignInPage from './features/sign-in/page'
 import UploadPage from './features/upload/page'
 import { forgetKept, openAfterSignIn } from './features/upload/kept'
@@ -31,6 +31,11 @@ const aheadOf = (workspaceId: string) => preload(`reports ${workspaceId}`, () =>
 const noInternet = new Problem(errors.SERVICE_UNAVAILABLE, true)
 const reloadPage = () => { if (navigator.onLine) window.location.reload() }
 
+/** A sign-in is kept in this browser, or someone is just coming back from Google. Without that "/" is the front page, at once. */
+function mayBeSignedIn() {
+  try { return /[?&]code=/.test(window.location.search) || Object.keys(localStorage).some(key => /^sb-.*-auth-token$/.test(key)) } catch { return true }
+}
+
 /** Decides between the landing page, the sign-in page and the website. While sign-in is off everything is open, with sample data. */
 export function App() {
   // Who is signed in. null: nobody. undefined: not known yet
@@ -53,12 +58,16 @@ export function App() {
     return signIn.onChange(next => { told = true; now(next) })
   }, [])
   const signedIn = Boolean(person)
-  if (path in legalPages) return <LegalPage path={path}/>
+  // Never waits for the sign-in check: visitors and search engines see these pages at once
+  const known = person !== undefined && !away
+  const front = path === '/' && !signedIn && (person === null && navigator.onLine || !mayBeSignedIn())
+  const open = isPublic(path) || front
+  useEffect(() => { if (open || !signedIn) document.title = titleOf(path, signedIn) }, [open, path, signedIn])
+  if (open) return <PublicPage path={path} signedIn={known ? signedIn : signIn.on && mayBeSignedIn()}/>
   if (away) return <LoadError whole problem={noInternet} again={reloadPage}/>
   if (person === undefined) return <div className="app-shell"><main className="main"><p className="loading-note" role="status">Loading…</p></main></div>
   // Without internet the sign-in cannot be checked: that does not mean they are signed out
   if (!signedIn && signIn.on && !navigator.onLine) return <LoadError whole problem={noInternet} again={reloadPage}/>
-  if (path === '/welcome' || !signedIn && path === '/') return <LandingPage signedIn={signedIn}/>
   if (!signedIn) return <SignInPage/>
   openAfterSignIn()
   return <Site key={person}/>
@@ -84,6 +93,7 @@ function Site() {
     if (new URLSearchParams(window.location.search).get('new') === '1') window.history.replaceState({}, '', window.location.pathname)
   }
   function navigate(next: string) { const target = normalisePath(next); window.history.pushState({}, '', target); setPath(target); setVisit(count => count + 1); if (!upload.files.length) upload.saveIn(''); window.scrollTo(0, 0) }
+  useEffect(() => { document.title = titleOf(path, true) }, [path])
   const upload = useUpload(made => { waitsFromNow(made.id); remember(`report ${made.id}`, made); if (['/', '/new-analysis'].includes(normalisePath(window.location.pathname))) navigate(`/workspaces/${made.workspaceId}/reports/${made.id}`); else reloadWorkspaces() }, () => navigate('/billing'))
 
   const segments = path.split('/').filter(Boolean)

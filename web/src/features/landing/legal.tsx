@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { LIMITS, PLANS } from '../../../../contracts/v2/types'
-import { Shell } from './shell'
+import { PublicBar, Shell } from './shell'
 
 const mail = <a href="mailto:hey.statementsense@gmail.com">hey.statementsense@gmail.com</a>
 const rupees = (paise: number) => `₹${new Intl.NumberFormat('en-IN').format(paise / 100)}`
@@ -109,9 +109,9 @@ export const legalPages: Record<string, { title: string, date: string, text: Rea
     </ul></> },
 }
 
-export function LegalPage({ path }: { path: string }) {
+export function LegalPage({ path, signedIn }: { path: string, signedIn: boolean }) {
   const { title, date, text } = legalPages[path]
-  return <Shell bar={<><a href="/welcome#analyses">What you get</a><a href="/welcome#report">Sample</a><a href="/welcome#pricing">Pricing</a><a href="/welcome#contact">Contact</a></>}>
+  return <Shell bar={<PublicBar signedIn={signedIn}/>}>
     <main id="main" className="legal"><h1>{title}</h1><p className="legal-date">Last updated: {date}</p>{text}</main>
   </Shell>
 }
