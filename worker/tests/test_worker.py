@@ -151,6 +151,14 @@ def test_a_real_file_becomes_a_report_shaped_like_the_contract(tmp_path):
     assert set(r) - {"report", "reportPath", "aiPaise", "holder"} <= set(sample["report"])
 
 
+def test_a_letter_makes_no_report_and_says_why(tmp_path):
+    from analyser.report.render import print_pdf
+    pdf = print_pdf("<p>Dear Sir, thank you for the visit to our shop. We hope to see you and your family again in the first week of June.</p>", tmp_path / "s.pdf")
+    store = FakeStore(pdf.read_bytes())
+    r = work(store)
+    assert (r["status"], r["error"], r["aiPaise"], store.files) == ("failed", "NOT_A_STATEMENT", 0, {})
+
+
 def test_the_password_arrives_and_our_keys_do_not(monkeypatch):
     monkeypatch.setenv("SUPABASE_SECRET_KEY", "secret")
     monkeypatch.setenv("WORKER_PRIVATE_KEY_FILE", "secret")
