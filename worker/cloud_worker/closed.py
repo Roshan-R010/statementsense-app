@@ -42,7 +42,12 @@ def close(folder: Path) -> None:
     libc = ctypes.CDLL(None, use_errno=True)
     libc.syscall.restype = ctypes.c_long
     _prctl(libc, 38, 1)  # PR_SET_NO_NEW_PRIVS
-    ours = [p for p in (*sys.path, sys.prefix, sys.base_prefix, os.environ["PLAYWRIGHT_BROWSERS_PATH"]) if p]
+    # Where our own programs are. Python also lists the folder it was started in, which can be any: never that one, and
+    # never a folder that holds the box itself
+    here = os.path.realpath(os.getcwd())
+    ours = [str(Path(__file__).resolve().parents[1]), sys.prefix, sys.base_prefix, os.environ["PLAYWRIGHT_BROWSERS_PATH"],
+            *(p for p in sys.path if p and os.path.realpath(p) != here)]
+    ours = [p for p in ours if not folder.resolve().is_relative_to(os.path.realpath(p))]
     _close_files(libc, [*PROGRAMS, *ours], folder)
     _close_network(libc)
 

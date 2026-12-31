@@ -169,8 +169,10 @@ done(status='failed')"""
 
 
 @linux
-def test_the_box_closes():
-    done = subprocess.run([sys.executable, "-m", "cloud_worker.closed"], cwd=HERE.parents[1], capture_output=True, text=True)
+@pytest.mark.parametrize("started_in", [HERE.parents[1], "/", "/tmp"])
+def test_the_box_closes_wherever_it_is_started(started_in):
+    env = {**os.environ, "PYTHONPATH": str(HERE.parents[1])}
+    done = subprocess.run([sys.executable, "-m", "cloud_worker.closed"], cwd=started_in, env=env, capture_output=True, text=True)
     assert done.returncode == 0 and "ok" in done.stdout, done.stderr
 
 
