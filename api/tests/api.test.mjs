@@ -8,7 +8,7 @@ import { createApp } from "../src/app.ts";
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const SECRET = "sb_secret_test";
 const env = { SUPABASE_URL: "https://project.example", SUPABASE_SECRET_KEY: SECRET,
-  APP_URL: "https://app.example", RAZORPAY_KEY_ID: "rzp_test_1", RAZORPAY_KEY_SECRET: "rzp_secret", RESEND_API_KEY: "re_test", EMAIL_FROM: "StatementSense <hello@app.example>",
+  APP_URL: "https://app.example", RAZORPAY_KEY_ID: "rzp_live_1", RAZORPAY_KEY_SECRET: "rzp_secret", RESEND_API_KEY: "re_test", EMAIL_FROM: "StatementSense <hello@app.example>",
   WORKER_PUBLIC_KEY: keys.publicKey.export({ type: "spki", format: "der" }).toString("base64") };
 const json = (body, status = 200) => new Response(body === undefined ? null : JSON.stringify(body), { status });
 let emails, emailDown, signedIn, database, pool, admin, stored, down, links, razorpayDown;
@@ -51,7 +51,7 @@ let made = 0;  // Razorpay never uses a link number twice
 const nth = (n) => [...links.values()][n - 1];
 function razorpay(pathname, method, headers, body) {
   if (razorpayDown) return json({ error: {} }, 502);
-  assert.equal(headers.authorization, `Basic ${btoa("rzp_test_1:rzp_secret")}`);
+  assert.ok(["rzp_live_1", "rzp_test_1"].some((id) => headers.authorization === `Basic ${btoa(`${id}:rzp_secret`)}`));
   assert.ok(!("apikey" in headers), "Supabase's key never goes to Razorpay");
   if (method === "POST") {
     const asked = JSON.parse(body);
@@ -73,13 +73,13 @@ async function person() {
   const id = randomUUID();
   await admin.query("insert into auth.users values ($1, $2, $3)", [id, `${id}@example.com`, { full_name: "Asha Example" }]);
   await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', 1, $2)", [id, `given:${id}`]);
-  const me = { id, call: (method, path, body) => call(method, path, body, `Bearer token-${id}`) };
+  const me = { id, call: (method, path, body, more) => call(method, path, body, `Bearer token-${id}`, more) };
   me.workspace = (await me.call("POST", "/workspaces", { name: "Loans" })).body.id;
   return me;
 }
-async function call(method, path, body, authorization) {
+async function call(method, path, body, authorization, more) {
   const r = await app.request(`/api${path}`, { method, headers: { ...(authorization && { authorization }), "content-type": "application/json" },
-    body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) }, env);
+    body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) }, { ...env, ...more });
   const text = await r.text();
   return { status: r.status, headers: r.headers, body: text ? JSON.parse(text) : null };
 }
@@ -304,6 +304,16 @@ test("ten clicks on Pay: one payment, one link, and the credits once", async () 
   assert.equal((await p.call("GET", "/account")).body.credits.available, 2);
 });
 
+test("test keys sell nothing on the internet: everyone knows Razorpay's test card", async () => {
+  const p = await person();
+  const buy = (more) => p.call("POST", "/payments", { plan: "single", requestKey: randomUUID() }, { RAZORPAY_KEY_ID: "rzp_test_1", ...more });
+  const refused = await buy();
+  assert.deepEqual([refused.status, refused.body.message], [503, "Buying credits is not available yet."]);
+  assert.equal(links.size, 0);
+  assert.deepEqual((await p.call("GET", "/payments")).body.items, []);
+  for (const no of ["https://localhost.example", "http://127.0.0.1.example", "", "not an address"]) assert.equal((await buy({ APP_URL: no })).status, 503, no);
+  for (const own of ["http://localhost:5180", "http://127.0.0.1:5180"]) assert.equal((await buy({ APP_URL: own })).status, 200, own);
+});
 test("cheating on payments", async () => {
   const p = await person();
   const buy = async () => (await p.call("POST", "/payments", { plan: "business", requestKey: randomUUID(), amountPaise: 1, credits: 5000, status: "paid" })).body.payment;
@@ -353,6 +363,12 @@ test("too many requests a minute from one address: refused before anything is as
   const r = await quiet.request("/api/account", { headers: { "cf-connecting-ip": "203.0.113.7", authorization: "Bearer x" } }, { LIMITER });
   const { code, message } = await r.json();
   assert.deepEqual([r.status, code, message, asked], [429, "RATE_LIMITED", "Too many requests. Wait a minute and try again.", ["203.0.113.7"]]);
+});
+test("too many requests from one account, whatever addresses they come from", async () => {
+  const p = await person();
+  const LIMITER = { limit: async ({ key }) => ({ success: key !== `user:${p.id}` }) };
+  const r = await createApp(supabase).request("/api/account", { headers: { "cf-connecting-ip": "203.0.113.7", authorization: `Bearer token-${p.id}` } }, { ...env, LIMITER });
+  assert.deepEqual([r.status, (await r.json()).code], [429, "RATE_LIMITED"]);
 });
 
 const ago = (ms) => new Date(Date.now() - ms).toISOString();

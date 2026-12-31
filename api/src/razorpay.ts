@@ -1,6 +1,7 @@
 // Razorpay payment links: make one, and ask whether it was paid. Only Razorpay's own answer adds credits.
 import type { Payment } from "../../contracts/v2/types.ts";
 import { Refused } from "./errors.ts";
+import type { Env } from "./supabase.ts";
 
 const API = "https://api.razorpay.com/v1/payment_links";
 const LINK = /^plink_[A-Za-z0-9]{1,40}$/;
@@ -8,8 +9,10 @@ const LINK = /^plink_[A-Za-z0-9]{1,40}$/;
 export class Razorpay {
   private auth: string;
   private send: typeof fetch;
-  constructor(keyId: string | undefined, keySecret: string | undefined, send: typeof fetch) {
-    if (!keyId || !keySecret) throw new Refused("SERVICE_UNAVAILABLE", "Buying credits is not available yet.");
+  constructor({ RAZORPAY_KEY_ID: keyId, RAZORPAY_KEY_SECRET: keySecret, APP_URL }: Env, send: typeof fetch) {
+    // Test keys take a card number that everyone knows: only for a website on our own computer
+    const pretend = keyId?.startsWith("rzp_test_") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(APP_URL);
+    if (!keyId || !keySecret || pretend) throw new Refused("SERVICE_UNAVAILABLE", "Buying credits is not available yet.");
     this.auth = `Basic ${btoa(`${keyId}:${keySecret}`)}`;
     this.send = send;
   }

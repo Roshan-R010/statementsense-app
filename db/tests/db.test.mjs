@@ -325,6 +325,36 @@ test("30 readings a day, also when the statements are deleted", async () => {
   await refuses(start(p), "RATE_LIMITED");
 });
 
+const wrong = (error = "NOT_A_STATEMENT") => ({ status: "failed", error });
+async function sendWrong(p, error) { const s = await queued(p); await work(wrong(error)); return s; }
+const hoursLater = (p, h) => pool.query("update wrong_files set last_at = last_at - $2 * interval '1 hour', paused_until = paused_until - $2 * interval '1 hour' where user_id = $1", [p, h]);
+test("three files that are no statement: uploads stop for an hour, six in a day: for a day", async () => {
+  const p = await person(20), other = await person();
+  const waiting = await start(p);
+  for (const error of ["NOT_A_STATEMENT", "SCAN_NOT_SUPPORTED", "FILE_NOT_SAFE"]) await fn("api_delete_statement", p, (await sendWrong(p, error)).id);  // deleting them does not help
+  await assert.rejects(start(p), (e) => { assert.deepEqual([e.message, /Try again in (59|60) minutes/.test(e.detail)], ["UPLOADS_PAUSED", true]); return true; });
+  await refuses(uploaded(p, waiting.id), "UPLOADS_PAUSED");  // chosen before the pause
+  assert.deepEqual(await balance(p), { available: 20, held: 0 });
+  await start(other);
+  await hoursLater(p, 1);
+  for (let i = 0; i < 3; i++) await sendWrong(p);
+  await assert.rejects(start(p), (e) => /Try again in 24 hours/.test(e.detail));
+  await hoursLater(p, 23);
+  await refuses(start(p), "UPLOADS_PAUSED");
+  await hoursLater(p, 1.1);
+  await sendWrong(p);
+  await start(p);
+});
+test("a right statement starts the count of wrong files again; a format we do not know is no wrong file", async () => {
+  const p = await person(20);
+  await sendWrong(p); await sendWrong(p); await made(p); await sendWrong(p); await sendWrong(p);
+  for (const error of ["FORMAT_NOT_SUPPORTED", "STATEMENT_UNREADABLE", "SERVICE_UNAVAILABLE", "DIFFERENT_BANKS"]) await sendWrong(p, error);
+  await sendWrong(await person());
+  await start(p);
+  await sendWrong(p);
+  await refuses(start(p), "UPLOADS_PAUSED");
+});
+
 test("deleting a workspace returns a held credit and lists every file", async () => {
   const p = await person(2);
   const s = await queued(p);

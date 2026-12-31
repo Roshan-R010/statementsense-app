@@ -83,6 +83,8 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 
 **A failed report.** `error.message` says why. The file whose `state` is `failed` is the one that stopped it. Offer to choose the files again.
 
+**Wrong files.** `NOT_A_STATEMENT`, `SCAN_NOT_SUPPORTED` and `FILE_NOT_SAFE` are errors of a failed report; the credit is back. After 3 of them in 24 hours, steps 2 and 4 answer `UPLOADS_PAUSED` for an hour, after 6 for a day: show its message, it says how long.
+
 **Several at once.** People use several tabs, and the laptop and the phone together. Up to 5 reports (`LIMITS.reportsAtOnce`) can be waiting or being made for one person; then steps 2 and 4, a password and a retry answer `REPORT_IN_PROGRESS`. Keep the chosen file and say so. A report waiting for a password does not count. Uploads in other tabs go on. Other files chosen after an upload that did not finish: send that one's `requestKey` as `replaces`, and it is taken away.
 
 No credits: step 2 or 4 answers `INSUFFICIENT_CREDITS`. Offer **Buy credits**. After buying within 2 hours, repeat step 4: the files need not be sent again.

@@ -145,6 +145,7 @@ def test_why_a_statement_failed():
     assert of(service.UNREADABLE) == "STATEMENT_UNREADABLE"
     assert of(service.REJECTED) == "FORMAT_NOT_SUPPORTED"
     assert of(service.REJECTED, loaded("1", "2", "3")) == "STATEMENT_UNREADABLE"
+    assert [of(s) for s in (service.NOT_STATEMENT, service.SCAN, service.UNSAFE)] == ["NOT_A_STATEMENT", "SCAN_NOT_SUPPORTED", "FILE_NOT_SAFE"]
 
 
 def test_notes_are_in_plain_words():

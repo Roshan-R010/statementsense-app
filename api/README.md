@@ -8,5 +8,5 @@ Answers the requests in `../contracts/v2/README.md`. Only branch1 edits this fol
 - On this computer, in Cloudflare's own engine: `npm run dev`, then http://127.0.0.1:8787/api/account answers "please sign in".
 - On Cloudflare: `npx wrangler login` once, then `npm run deploy`, and once `npx wrangler secret bulk .dev.vars`.
 - One address on the internet may send 300 requests a minute (`wrangler.jsonc`).
-- Without the Razorpay keys everything works except buying credits.
+- Without the Razorpay keys everything works except buying credits. The same with test keys (`rzp_test_...`) once `APP_URL` is an address on the internet: everyone knows the test card.
 - Without `RESEND_API_KEY` no emails are sent. Without `EMAIL_FROM` (an address at a domain verified at Resend) they reach only the owner of the Resend account.

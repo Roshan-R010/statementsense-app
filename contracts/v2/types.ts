@@ -33,6 +33,10 @@ export type ErrorCode =
   | "UPLOAD_EXPIRED" // no password came within 24 hours
   | "STATEMENT_UNREADABLE"
   | "FORMAT_NOT_SUPPORTED"
+  | "NOT_A_STATEMENT" // this one and the next two: after 3 of them uploads stop for an hour, after 6 in a day for a day
+  | "SCAN_NOT_SUPPORTED" // a scan or a photo: it has no text
+  | "FILE_NOT_SAFE" // starts a program, or opens to something huge
+  | "UPLOADS_PAUSED" // the message says how long
   | "DIFFERENT_BANKS" // the files of one report must be of one bank
   | "INSUFFICIENT_CREDITS"
   | "REPORT_IN_PROGRESS" // LIMITS.reportsAtOnce are already being made for this person, in all workspaces together
