@@ -134,12 +134,20 @@ test("upload: the file must really be there, and is queued once", async () => {
   assert.equal((await done()).body.status, "queued");
   assert.equal((await pool.query("select 1 from jobs where statement_id = $1", [started.report.id])).rowCount, 1);
   const refused = async (b) => (await p.call("POST", "/reports", { requestKey: randomUUID(), files: [b] })).body.code;
-  await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', 1, $2)", [p.id, `test:${p.id}`]);
-  assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 9 }), "REPORT_IN_PROGRESS");
-  await pool.query("update statements set status = 'failed' where id = $1", [started.report.id]);
+  await pool.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', 9, $2)", [p.id, `test:${p.id}`]);
   assert.equal(await refused({ fileName: "a.csv", sizeBytes: 9 }), "FILE_TYPE_NOT_SUPPORTED");
   assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 21 * 1024 * 1024 }), "FILE_TOO_LARGE");
   assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 1.5 }), "INVALID_INPUT");
+  // A second tab goes on beside the first, and replaces only its own unfinished upload
+  const begin = async (more) => (await p.call("POST", "/reports", { files: [{ fileName: "b.pdf", sizeBytes: 9 }], workspaceId: null, ...more })).body;
+  const left = randomUUID(), second = await begin({ requestKey: left }), other = await begin({ requestKey: randomUUID() });
+  assert.equal((await begin({ requestKey: randomUUID(), replaces: 5 })).code, "INVALID_INPUT");
+  assert.equal((await begin({ requestKey: randomUUID(), replaces: left })).report.status, "uploading");
+  assert.equal((await p.call("GET", `/reports/${second.report.id}`)).body.code, "NOT_FOUND");
+  assert.equal((await p.call("GET", `/reports/${other.report.id}`)).body.status, "uploading");
+  await pool.query("update statements set status = 'reading' from workspaces w where w.id = workspace_id and w.owner_id = $1", [p.id]);
+  while ((await begin({ requestKey: randomUUID() })).report) await pool.query("update statements set status = 'reading' from workspaces w where w.id = workspace_id and w.owner_id = $1", [p.id]);
+  assert.equal(await refused({ fileName: "a.pdf", sizeBytes: 9 }), "REPORT_IN_PROGRESS");
 });
 
 test("a password is sealed: only the worker's key opens it", async () => {
@@ -185,7 +193,7 @@ test("a report: made with the statement, charged, shown, downloaded, removed", a
   await p.call("POST", `/reports/${id}/uploaded`);
   assert.deepEqual((await p.call("GET", "/account")).body.credits, { available: 0, held: 1 });
   const second = await p.call("POST", "/reports", { files: [{ fileName: "b.pdf", sizeBytes: 9 }], workspaceId: null, requestKey: randomUUID() });
-  assert.deepEqual([second.status, second.body.code], [409, "REPORT_IN_PROGRESS"]);
+  assert.deepEqual([second.status, second.body.code], [402, "INSUFFICIENT_CREDITS"]);
   await finish(id);
   const third = await p.call("POST", "/reports", { files: [{ fileName: "b.pdf", sizeBytes: 9 }], requestKey: randomUUID() });
   assert.deepEqual([third.status, third.body.code], [402, "INSUFFICIENT_CREDITS"]);

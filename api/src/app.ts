@@ -119,7 +119,7 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   app.get("/workspaces/:id/reports", async (c) => c.json(pageWithErrors<Report>(await c.var.db.run("api_statements",
     { p_user: c.var.user, p_workspace: uuid(c.req.param("id")), p_cursor: cursor(c.req.query("cursor")) }))));
   app.post("/reports", async (c) => {
-    const { files, workspaceId, requestKey } = await body(c.req);
+    const { files, workspaceId, requestKey, replaces } = await body(c.req);
     if (!Array.isArray(files) || files.length < 1 || files.length > LIMITS.filesPerReport)
       throw new Refused("INVALID_INPUT", `Choose 1 to ${LIMITS.filesPerReport} statements.`);
     const asked = files.map((f: { fileName?: unknown; sizeBytes?: unknown } | null) => {
@@ -127,7 +127,7 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
       return { fileName: text(f.fileName, 255), sizeBytes: f.sizeBytes };
     });
     const made = await c.var.db.run<{ report: Row<Report>; paths: (string | null)[]; again: boolean }>("api_start_report",
-      { p_user: c.var.user, p_workspace: workspaceId == null ? null : uuid(workspaceId), p_files: asked, p_request_key: key(requestKey) });
+      { p_user: c.var.user, p_workspace: workspaceId == null ? null : uuid(workspaceId), p_files: asked, p_request_key: key(requestKey), ...(replaces != null && { p_replaces: key(replaces) }) });
     const waiting = made.report.status === "uploading";
     const uploadUrls = await Promise.all(made.paths.map(async (path) =>
       !waiting || !path || (made.again && (await c.var.db.size(path)) !== null) ? null : c.var.db.uploadUrl(path)));

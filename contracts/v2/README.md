@@ -37,9 +37,11 @@ Connecting it, in step 3D:
      key: import.meta.env.VITE_SUPABASE_KEY, createClient })
    ```
 
-3. When the website opens: if `await signIn.needed()`, show `/sign-in`. Use `signIn.onChange` to notice signing in and out.
+3. When the website opens: `await signIn.person()` is who is signed in, or `null`: show `/sign-in`. It throws `NotReachable` when that cannot be checked now, for example without internet: they are still signed in, so say "try again", never "sign in". `signIn.onChange` tells about signing in and out, also in another tab.
 4. **Continue with Google** calls `signIn.withGoogle(location.origin + '/')`. **Sign out** in Settings calls `signIn.signOut()`.
-5. Each request to our API sends `await signIn.token()` as the Bearer token.
+5. Each request to our API sends `await signIn.token()` as the Bearer token. Answer `NOT_SIGNED_IN`: ask `signIn.renew(token)` and repeat the request once. Only when that gives `null` the sign-in has ended: call `signOut()`.
+
+A sign-in lasts until the person signs out. Signing out counts for that browser only: other devices stay signed in.
 
 The three settings come from Roshan when it is time. Only the publishable key (`sb_publishable_…`) may be in the website.
 
@@ -81,7 +83,7 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 
 **A failed report.** `error.message` says why. The file whose `state` is `failed` is the one that stopped it. Offer to choose the files again.
 
-**One report at a time.** While one is being made, in any workspace, steps 2 and 4, a password and a retry answer `REPORT_IN_PROGRESS`. Keep the chosen file and say so. A report waiting for a password does not block. Starting a newer upload replaces an older one that never finished.
+**Several at once.** People use several tabs, and the laptop and the phone together. Up to 5 reports (`LIMITS.reportsAtOnce`) can be waiting or being made for one person; then steps 2 and 4, a password and a retry answer `REPORT_IN_PROGRESS`. Keep the chosen file and say so. A report waiting for a password does not count. Uploads in other tabs go on. Other files chosen after an upload that did not finish: send that one's `requestKey` as `replaces`, and it is taken away.
 
 No credits: step 2 or 4 answers `INSUFFICIENT_CREDITS`. Offer **Buy credits**. After buying within 2 hours, repeat step 4: the files need not be sent again.
 

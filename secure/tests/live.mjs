@@ -104,7 +104,7 @@ test("a report through the real Supabase, and nobody else can reach it", async (
   const [a, b] = await Promise.all([person(), person()]);
   assert.deepEqual((await a("GET", "/account")).credits, { available: 1, held: 0 });
   const [good, locked] = await Promise.all([send(a, "good.pdf", "april.pdf"), send(b, "locked.xlsx")]);
-  assert.equal((await start(a, [{ fileName: "again.pdf", sizeBytes: 10 }])).code, "REPORT_IN_PROGRESS");
+  assert.equal((await start(a, [{ fileName: "again.pdf", sizeBytes: 10 }])).code, "INSUFFICIENT_CREDITS");
   await work();
   const page = await a("GET", `/reports/${good}/page`);
   assert.deepEqual([page.report.status, page.title, page.overview.moneyIn, page.overview.moneyOut, page.report.workspaceName],
