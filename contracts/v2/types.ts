@@ -35,7 +35,7 @@ export type ErrorCode =
   | "FORMAT_NOT_SUPPORTED"
   | "DIFFERENT_BANKS" // the files of one report must be of one bank
   | "INSUFFICIENT_CREDITS"
-  | "REPORT_IN_PROGRESS" // one at a time for each person, in all workspaces together
+  | "REPORT_IN_PROGRESS" // LIMITS.reportsAtOnce are already being made for this person, in all workspaces together
   | "RATE_LIMITED"
   | "SERVICE_UNAVAILABLE";
 
@@ -48,6 +48,7 @@ export interface ApiError {
 export const LIMITS = {
   fileTypes: [".pdf", ".xlsx", ".xls"],
   filesPerReport: 6,
+  reportsAtOnce: 5, // for one person, on all tabs and devices together. More: REPORT_IN_PROGRESS
   maxFileBytes: 20 * 1024 * 1024,
   workspaceNameLength: 60,
   uploadHours: 24, // the uploaded files are deleted once the report is ready, and after 24 hours at the latest
@@ -225,6 +226,7 @@ export interface StartReport {
   files: { fileName: string; sizeBytes: number }[]; // 1 to 6, all of one bank
   workspaceId: string | null; // null: a new "Workspace 1", "Workspace 2"... is made for it
   requestKey: string; // a new random id each time files are chosen; the same one when repeating the request
+  replaces?: string | null; // the requestKey of an upload this tab began but never finished: it is taken away
 }
 export interface StartedReport { report: Report; uploadUrls: (string | null)[] } // in the order of files. null: that file has already arrived
 export interface GivePassword { fileId: string; password: string } // also tried on the other locked files
