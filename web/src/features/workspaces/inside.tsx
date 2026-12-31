@@ -3,7 +3,7 @@ import { HAS_REPORT, WORKING, type Report, type Workspace } from '../../../../co
 import { backend, preload, problemOf } from '../../backend'
 import { Menu } from '../../components/Dropdown'
 import { useDownload } from '../report/download'
-import { notStarted } from '../report/waiting'
+import { notStarted, stillSending } from '../report/waiting'
 import { smoothly } from './smooth'
 import './inside.css'
 
@@ -80,7 +80,7 @@ export default function Inside({ workspace, reports: loaded, onDelete, onList, o
   }
   const about = (item: Report) => {
     const done = HAS_REPORT.includes(item.status) || item.status === 'removed'
-    const note = item.status === 'failed' ? item.error?.message ?? 'No report was made.' : item.status === 'needs_password' ? 'Needs a password' : item.status === 'uploading' ? 'The files did not all arrive' : item.status === 'removed' ? 'Removed after 180 days' : ''
+    const note = item.status === 'failed' ? item.error?.message ?? 'No report was made.' : item.status === 'needs_password' ? 'Needs a password' : item.status === 'uploading' ? stillSending(item) ? 'The files are being sent' : 'The files did not all arrive' : item.status === 'removed' ? 'Removed after 180 days' : ''
     return <div className="inside-about">
       <strong data-part="name">{done ? item.bank : names(item)}</strong>
       {detailed && done && item.accountEnds.length > 0 && <span data-part="account">Account ending {item.accountEnds.join(', ')}</span>}

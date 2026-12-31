@@ -4,7 +4,7 @@ import { backend, problemOf, useLoaded } from '../../backend'
 import { LoadError } from '../../components/ErrorPage'
 import Generating from './generating'
 import ReportView from './view'
-import { notStarted } from './waiting'
+import { notStarted, stillSending } from './waiting'
 
 type Props = { report: Report, onChanged: () => void, onAgain: () => void, onBack: () => void, onList: () => void }
 export default function ReportPage({ report, onChanged, onAgain, onBack, onList }: Props) {
@@ -37,6 +37,7 @@ export default function ReportPage({ report, onChanged, onAgain, onBack, onList 
         <p>Used once to open this file, then deleted.</p><div><button className="green-button" disabled={busy}>{busy ? 'Sending…' : 'Continue'}</button></div></form>
       : <div className="generating-card report-note">
         {status === 'removed' ? <><h1>This report was removed</h1><p>Reports are kept for 180 days. The PDF and all its numbers are gone.</p><p>{names}<br/>{report.bank}, {report.entryCount} entries</p></>
+          : status === 'uploading' && stillSending(report) ? <><h1>The files are being sent</h1><p>{names}</p><p>Keep the tab open where you chose them.</p></>
           : status === 'uploading' ? <><h1>The files did not all arrive</h1><p>{names}</p><p>No credit was used. Choose the files again to make the report.</p></>
           : <><h1>{newLayout ? 'We cannot read this statement yet' : 'No report was made'}</h1><p>{names}</p>
             <p>{newLayout ? 'We do not know the layout of this statement yet, so choosing the same file again will not help. Your credit was returned.' : error?.message || report.message}</p>

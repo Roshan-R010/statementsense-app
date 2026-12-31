@@ -7,18 +7,25 @@ const offline: ApiError = { code: 'SERVICE_UNAVAILABLE', message: 'We could not 
 const ourSide: ApiError = { code: 'SERVICE_UNAVAILABLE', message: 'Something went wrong on our side. Please try again in a minute.', retryable: true }
 
 export function realBackend(signIn: SignIn): Backend {
+  const reach = <T>(work: Promise<T>) => work.catch(() => { throw new Problem(offline, true) })
   async function ask<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const token = await signIn.token()
-    let response: Response
-    try {
-      response = await fetch(`/api${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body),
-        headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body !== undefined && { 'content-type': 'application/json' }) } })
-    } catch { throw new Problem(offline, true) }
-    if (response.status === 204) return undefined as T
-    const answer = await response.json().catch(() => null)
-    if (response.ok && answer !== null) return answer as T
-    const error = answer as ApiError | null
-    if (error?.code === 'NOT_SIGNED_IN') await signIn.signOut().catch(() => {}) // shows the sign-in page
+    const send = async (token: string | null) => {
+      const response = await reach(fetch(`/api${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body !== undefined && { 'content-type': 'application/json' }) } }))
+      return { ok: response.ok, empty: response.status === 204, answer: await response.json().catch(() => null) as unknown }
+    }
+    const refused = (got: { answer: unknown }) => (got.answer as ApiError | null)?.code === 'NOT_SIGNED_IN'
+    const token = await reach(signIn.token())
+    let got = await send(token)
+    if (refused(got)) {
+      // One refused token does not mean they signed out: a newer one is tried first
+      const newer = token && await reach(signIn.renew(token))
+      if (newer) { got = await send(newer); if (refused(got)) throw new Problem(ourSide) }
+      else await signIn.signOut().catch(() => {}) // it has really ended: shows the sign-in page
+    }
+    if (got.empty) return undefined as T
+    if (got.ok && got.answer !== null) return got.answer as T
+    const error = got.answer as ApiError | null
     throw new Problem(typeof error?.message === 'string' ? error : ourSide)
   }
   const at = encodeURIComponent
@@ -43,9 +50,9 @@ export function realBackend(signIn: SignIn): Backend {
     deleteReport: id => ask('DELETE', `/reports/${at(id)}`),
     reportPage: id => ask('GET', `/reports/${at(id)}/page`),
     pdf: async id => (await ask<ReportPdf>('GET', `/reports/${at(id)}/pdf`)).url,
-    async startReport(files, passwords, workspaceId, requestKey, sent) {
+    async startReport(files, passwords, workspaceId, requestKey, replaces, sent) {
       const { report, uploadUrls } = await ask<StartedReport>('POST', '/reports',
-        { files: files.map(file => ({ fileName: file.name, sizeBytes: file.size })), workspaceId, requestKey })
+        { files: files.map(file => ({ fileName: file.name, sizeBytes: file.size })), workspaceId, requestKey, ...(replaces && { replaces }) })
       let done = 0
       sent(done)
       const results = await Promise.allSettled(uploadUrls.map(async (url, index) => {

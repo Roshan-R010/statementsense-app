@@ -28,7 +28,7 @@ export default function Generating({ report, onBack, onList }: { report: Report,
 
   return <section className="generating" aria-labelledby="generating-title">
     <div className="page-crumbs"><button onClick={onList}>Workspaces</button><span> / </span><button className="current" onClick={onBack}>{report.workspaceName}</button></div>
-    {notStarted(report) ? <div className="generating-card report-note" role="status"><h1 id="generating-title">Your report has not started yet</h1><p>This is taking longer than usual. It will start by itself.</p></div>
+    {notStarted(report) ? <div className="generating-card report-note" role="status"><h1 id="generating-title">Your report has not started yet</h1><p>It will start by itself.</p></div>
     : <div className="generating-card">
       <div className="generating-head"><h1 id="generating-title">Generating your report</h1><span role="status">{label}</span></div>
       <Dots/>

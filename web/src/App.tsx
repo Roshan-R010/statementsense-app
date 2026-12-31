@@ -33,8 +33,10 @@ const reloadPage = () => { if (navigator.onLine) window.location.reload() }
 
 /** Decides between the landing page, the sign-in page and the website. While sign-in is off everything is open, with sample data. */
 export function App() {
-  const [signedIn, setSignedIn] = useState<boolean | null>(signIn.on ? null : true)
-  const was = useRef(false) // signed in before: files chosen by a visitor stay, files of someone who signs out go
+  // Who is signed in. null: nobody. undefined: not known yet
+  const [person, setPerson] = useState<string | null | undefined>(signIn.on ? undefined : 'sample')
+  const [away, setAway] = useState(false) // the sign-in could not be checked. That does not mean they are signed out
+  const was = useRef<string | null>(null) // signed in before: files chosen by a visitor stay, files of someone who signs out go
   const path = normalisePath(window.location.pathname)
   // A file dropped beside the upload box: without this the browser leaves the website and opens the file
   useEffect(() => {
@@ -44,17 +46,22 @@ export function App() {
   }, [])
   useEffect(() => {
     if (!signIn.on) return
-    void signIn.needed().then(needed => setSignedIn(!needed), () => setSignedIn(false))
-    return signIn.onChange(now => { if (!now && was.current) { forgetAll(); void forgetKept() } was.current = now; setSignedIn(now) })
+    // Also when someone else signed in, in another tab: nothing of the person before stays
+    const now = (next: string | null) => { if (was.current && next !== was.current) { forgetAll(); void forgetKept() } was.current = next; setAway(false); setPerson(next) }
+    let told = false
+    void signIn.person().then(next => { if (!told) now(next) }, () => { if (!told) setAway(true) })
+    return signIn.onChange(next => { told = true; now(next) })
   }, [])
+  const signedIn = Boolean(person)
   if (path in legalPages) return <LegalPage path={path}/>
-  if (signedIn === null) return <div className="app-shell"><main className="main"><p className="loading-note" role="status">Loading…</p></main></div>
+  if (away) return <LoadError whole problem={noInternet} again={reloadPage}/>
+  if (person === undefined) return <div className="app-shell"><main className="main"><p className="loading-note" role="status">Loading…</p></main></div>
   // Without internet the sign-in cannot be checked: that does not mean they are signed out
   if (!signedIn && signIn.on && !navigator.onLine) return <LoadError whole problem={noInternet} again={reloadPage}/>
   if (path === '/welcome' || !signedIn && path === '/') return <LandingPage signedIn={signedIn}/>
   if (!signedIn) return <SignInPage/>
   openAfterSignIn()
-  return <Site/>
+  return <Site key={person}/>
 }
 
 function Site() {
@@ -99,6 +106,16 @@ function Site() {
   const { reload: reloadAccount } = account
   const { reload: reloadWorkspaces } = workspaces
   useEffect(() => { reloadAccount(); reloadWorkspaces() }, [path, working, status, reloadAccount, reloadWorkspaces])
+
+  // Back in this tab: something may have changed meanwhile in another one, or on the phone
+  const fresh = useRef(() => {})
+  fresh.current = () => { reloadAccount(); reloadWorkspaces(); if (workspaceId && !reportId) { opened.reload(); inside.reload() } if (reportId) report.reload() }
+  useEffect(() => {
+    let last = Date.now()
+    const back = () => { if (document.visibilityState === 'visible' && Date.now() - last > 3_000) { last = Date.now(); fresh.current() } }
+    document.addEventListener('visibilitychange', back); window.addEventListener('focus', back)
+    return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back) }
+  }, [])
 
   useEffect(() => { window.addEventListener('credits-changed', reloadAccount); return () => window.removeEventListener('credits-changed', reloadAccount) }, [reloadAccount])
 

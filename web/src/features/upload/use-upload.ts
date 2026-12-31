@@ -43,11 +43,12 @@ export function useUpload(onStarted: (report: Report) => void, onNoCredits: () =
     const without = await locks.missing(files).finally(() => { starting.current = false })
     if (without) { setTimeout(() => document.getElementById(`password-${files.indexOf(without)}`)?.focus(), 50); return } // the box may still have to be drawn
     const about = JSON.stringify([workspaceId, files.map(file => [file.name, file.size, file.lastModified])])
+    const before = request.current.about !== about && request.current.key || null // other files than those that were not sent completely
     if (request.current.about !== about) request.current = { about, key: crypto.randomUUID() }
     void keep({ files, workspaceId, ...request.current }) // a refresh while sending: the same report goes on
     setSent(0); setFailure(null)
     try {
-      const report = await backend.startReport(files, locks.passwords(files), workspaceId || null, request.current.key, setSent)
+      const report = await backend.startReport(files, locks.passwords(files), workspaceId || null, request.current.key, before, setSent)
       request.current = { about: '', key: '' }
       await keep({ files: [], workspaceId: '', about: '', key: '' }) // first, so that sent files never come back
       setFiles([]); setWorkspaceId(''); started.current(report)

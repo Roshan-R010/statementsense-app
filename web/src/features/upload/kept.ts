@@ -24,14 +24,27 @@ function inStore<T>(work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T |
   return mine
 }
 
-function tab() {
-  const known = sessionStorage.getItem('chosen-files') ?? crypto.randomUUID()
-  sessionStorage.setItem('chosen-files', known)
-  return known
+/** Without this storage (blocked in the browser) nothing is kept, and the website works as usual. */
+const note = {
+  read(name: string) { try { return sessionStorage.getItem(name) } catch { return null } },
+  write(name: string, value: string | null) { try { if (value === null) sessionStorage.removeItem(name); else sessionStorage.setItem(name, value) } catch { /* nothing is kept */ } },
 }
+// "Duplicate tab" copies the number of the first tab. Each tab says when it leaves a page: a number without that belongs to a tab
+// that is still open. The copy then gets its own number and its own copy of the files, and never touches the first tab's upload.
+const known = note.read('chosen-files')
+const tab = known !== null && note.read('left-page') !== null ? known : crypto.randomUUID()
+note.write('chosen-files', tab)
+note.write('left-page', null)
+window.addEventListener('pagehide', () => note.write('left-page', '1'))
+window.addEventListener('pageshow', () => note.write('left-page', null))
+if (known !== null && known !== tab) void inStore(store => {
+  const first = store.get(known)
+  first.onsuccess = () => { if (first.result) store.put({ ...first.result, about: '', key: '', start: false }, tab) }
+  return first
+})
 
 export async function keep(what: Kept) {
-  await inStore((store): IDBRequest => what.files.length ? store.put({ ...what, at: Date.now() }, tab()) : store.delete(tab()))
+  await inStore((store): IDBRequest => what.files.length ? store.put({ ...what, at: Date.now() }, tab) : store.delete(tab))
 }
 /** visitor: nobody is signed in here. Files of someone who was are not shown, but thrown away. */
 export async function kept(visitor = false): Promise<Kept | undefined> {
@@ -41,12 +54,12 @@ export async function kept(visitor = false): Promise<Kept | undefined> {
     each.onsuccess = () => { const one = each.result; if (!one) return; if (!(Date.now() - one.value.at < HOUR)) one.delete(); one.continue() }
     return each
   })
-  const mine = await inStore<Kept | undefined>(store => store.get(tab()))
+  const mine = await inStore<Kept | undefined>(store => store.get(tab))
   if (!mine || !visitor || mine.visitor) return mine
-  await inStore((store): IDBRequest => store.delete(tab()))
+  await inStore((store): IDBRequest => store.delete(tab))
 }
 /** The page to open once they are signed in. null: the main page. */
-export function afterSignIn(page: string | null) { if (page) sessionStorage.setItem('after-sign-in', page); else sessionStorage.removeItem('after-sign-in') }
-export function openAfterSignIn() { const page = sessionStorage.getItem('after-sign-in'); afterSignIn(null); if (page) window.history.replaceState({}, '', page) }
+export function afterSignIn(page: string | null) { note.write('after-sign-in', page) }
+export function openAfterSignIn() { const page = note.read('after-sign-in'); afterSignIn(null); if (page) window.history.replaceState({}, '', page) }
 /** Of every tab: someone signed out. */
 export async function forgetKept() { await inStore(store => store.clear()) }
