@@ -15,3 +15,6 @@ export function notStarted({ id, status, uploadedAt }: Report) {
   since.set(id, from)
   return Date.now() - from > LONG
 }
+
+/** Begun a short while ago, in another tab or on another device. */
+export const stillSending = ({ status, uploadedAt }: Report) => status === 'uploading' && Date.now() - new Date(uploadedAt).getTime() < 10 * LONG

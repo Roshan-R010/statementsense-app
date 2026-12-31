@@ -56,3 +56,5 @@ DONE: Back from Google without signing in: the button works again. A file droppe
 DONE: Front page, policy pages and the new logo, made on `branch1`'s laptop (30 December 2026). `/` shows the front page when signed out and `/welcome` always; files can be chosen at once and sign-in is asked only at Generate; `/terms`, `/privacy`, `/refunds` and `/shipping` open for anyone. Needs branch1 (contract) and branch2 (Billing) in `main` first.
 
 DONE: Phone home-screen icon with the new logo: `web/public/apple-touch-icon.png`, linked in `web/index.html` (31 December 2026).
+
+DONE: Staying signed in, several tabs, laptop and phone together (31 December 2026). A refused request renews the sign-in and tries once more before anyone is signed out; without an answer from the sign-in service the page says "try again" instead of showing the front page; another person signing in in another tab leaves nothing of the first one. Coming back to a tab brings credits, workspaces and reports up to date. A duplicated tab has its own copy of the chosen files. Needs branch1's `contracts/v2` of the same day (`sign-in.ts`, `replaces`).
