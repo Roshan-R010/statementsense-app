@@ -163,11 +163,12 @@ def test_the_password_arrives_and_our_keys_do_not(monkeypatch):
     monkeypatch.setenv("SUPABASE_SECRET_KEY", "secret")
     monkeypatch.setenv("WORKER_PRIVATE_KEY_FILE", "secret")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ai")
-    code = "done(status='needs_password', got=json.loads(sys.stdin.buffer.read())[0]['password'], env=sorted(k for k in os.environ if k[:4] in ('SUPA', 'WORK', 'ANTH')))"
+    monkeypatch.setenv("AI_MEMORY", "folder")  # where its answers are kept
+    code = "done(status='needs_password', got=json.loads(sys.stdin.buffer.read())[0]['password'], env=sorted(k for k in os.environ if k[:4] in ('SUPA', 'WORK', 'ANTH', 'AI_M')))"
     r = work(FakeStore(sealed=sealed("pässword 1")), code)
-    assert (r["got"], r["env"]) == ("pässword 1", [])
-    assert work(FakeStore(spent=4999), code, ai_rupees_a_day=50)["env"] == ["ANTHROPIC_API_KEY"]
-    assert work(FakeStore(spent=5000), code, ai_rupees_a_day=50)["env"] == []
+    assert (r["got"], r["env"]) == ("pässword 1", ["AI_MEMORY"])
+    assert work(FakeStore(spent=4999), code, ai_rupees_a_day=50)["env"] == ["AI_MEMORY", "ANTHROPIC_API_KEY"]
+    assert work(FakeStore(spent=5000), code, ai_rupees_a_day=50)["env"] == ["AI_MEMORY"]
 
 
 FAILED = {"status": "failed", "error": "SERVICE_UNAVAILABLE"}

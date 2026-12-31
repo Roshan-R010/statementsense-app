@@ -13,6 +13,8 @@ Environment=ANALYSER_DIR=/opt/statementsense/Analyser
 Environment=HEAVY_LOCK=/var/lib/statementsense/heavy.lock
 Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/statementsense/browsers
 Environment=HOME=/var/lib/statementsense/home
+# What Claude answered: the same page is never paid for twice
+Environment=AI_MEMORY=/var/lib/statementsense/home/claude
 Environment=PYTHONDONTWRITEBYTECODE=1
 Restart=always
 RestartSec=10
