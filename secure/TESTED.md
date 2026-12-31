@@ -91,7 +91,9 @@ Add a line here for every new risk we think of, also when it is not solved yet.
 | Uploaded file is deleted after the report, or after 24 hours | Yes | PASS, LIVE (after the report) |
 | Report PDF and its numbers are deleted after 180 days | Yes | PASS |
 | Files sent with an old link, known to no statement | Deleted within about 15 minutes | PASS |
-| The program that opens strangers' files does not get our keys | Yes | PASS |
+| The program that opens strangers' files does not get our keys, Claude's included | Yes. It can only send Analyser's own questions, through the worker, within the day's limit | PASS |
+| A file that takes that program over (`worker/tests/test_closed.py`) | No internet, no other folder, no key. It cannot name another person's report, and nothing stays running for the next file | PASS on Ubuntu in Docker (`worker/tests/linux.sh`), and `check.sh` on the server |
+| Web code that does reach the printed page | The report's printer has no network and runs no scripts | PASS |
 | On the server it cannot look them up in the worker itself, or read the bot's folder | Built. Checked by `worker/server/check.sh` and by hand on the server | To do on the server |
 | Our keys or passwords in the code or its history | None found | Checked 26 Dec |
 | Known holes in the API's and database tools' packages (`npm audit`) | None | Checked 26 Dec |

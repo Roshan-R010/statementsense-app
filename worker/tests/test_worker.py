@@ -164,14 +164,14 @@ def test_the_password_arrives_and_our_keys_do_not(monkeypatch):
     monkeypatch.setenv("WORKER_PRIVATE_KEY_FILE", "secret")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "ai")
     monkeypatch.setenv("AI_MEMORY", "folder")  # where its answers are kept
-    code = "done(status='needs_password', got=json.loads(sys.stdin.buffer.read())[0]['password'], env=sorted(k for k in os.environ if k[:4] in ('SUPA', 'WORK', 'ANTH', 'AI_M')))"
+    code = "done(status='needs_password', got=json.loads(sys.stdin.buffer.readline())[0]['password'], env=sorted(k for k in os.environ if k[:4] in ('SUPA', 'WORK', 'ANTH', 'AI_M', 'ASK_')))"
     r = work(FakeStore(sealed=sealed("pässword 1")), code)
-    assert (r["got"], r["env"]) == ("pässword 1", ["AI_MEMORY"])
-    assert work(FakeStore(spent=4999), code, ai_rupees_a_day=50)["env"] == ["AI_MEMORY", "ANTHROPIC_API_KEY"]
-    assert work(FakeStore(spent=5000), code, ai_rupees_a_day=50)["env"] == ["AI_MEMORY"]
+    assert (r["got"], r["env"]) == ("pässword 1", [])
+    assert work(FakeStore(spent=4999), code, ai_rupees_a_day=50)["env"] == ["ASK_CLAUDE"]
+    assert work(FakeStore(spent=5000), code, ai_rupees_a_day=50)["env"] == []
 
 
-FAILED = {"status": "failed", "error": "SERVICE_UNAVAILABLE"}
+FAILED = {"status": "failed", "error": "SERVICE_UNAVAILABLE", "aiPaise": 0}
 
 
 @pytest.mark.parametrize("code", ["sys.exit(3)", "pass", "(f / 'result.json').write_text('{')"])
@@ -181,7 +181,7 @@ def test_a_crash_fails_only_this_statement(code):
 
 def test_one_that_never_ends_is_stopped():
     start = time.monotonic()
-    assert work(FakeStore(), "time.sleep(60)", longest=1) == {"status": "failed", "error": "STATEMENT_UNREADABLE"}
+    assert work(FakeStore(), "time.sleep(60)", longest=1) == {"status": "failed", "error": "STATEMENT_UNREADABLE", "aiPaise": 0}
     assert time.monotonic() - start < 20
 
 

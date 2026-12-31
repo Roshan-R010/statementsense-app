@@ -3,9 +3,9 @@
 Takes one waiting report at a time, reads its 1 to 6 files with the `Analyser` core, stores the report, and deletes old files. Only branch1 edits this folder. It has no public address: it asks Supabase for work.
 
 - The core is never copied here. `ANALYSER_COMMIT` says which version of `Analyser` to use.
-- Each report is made in a process of its own, with a time limit and without our keys.
+- Each report is made in a process of its own, with a time limit and without our keys. On Linux it sits in a closed box (`closed.py`): no network, only its own folder, and nothing of it stays running. Its questions to Claude go through the worker (`claude.py`), which holds the key and counts the money.
 - Run, with `Analyser`'s Python: `python -m cloud_worker` in this folder.
-- Test: `../../Analyser/.venv/Scripts/python -m pytest tests` here. Needs Node for one test. No account or real file needed.
+- Test: `../../Analyser/.venv/Scripts/python -m pytest tests` here. Needs Node for one test. No account or real file needed. The box is Linux only: `bash tests/linux.sh` runs the same tests on Ubuntu, in Docker.
 
 | Setting | What |
 |---|---|
