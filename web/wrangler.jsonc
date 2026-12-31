@@ -1,0 +1,13 @@
+// Cloudflare: where the website runs. No keys here, and none are needed.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "statementsense",
+  "main": "host/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "observability": { "enabled": true },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
+  "services": [{ "binding": "API", "service": "statementsense-api-test" }]
+}

@@ -1,6 +1,9 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist'
+
 // Finds out, in this browser, whether a statement needs a password and whether a password opens it. Nothing is sent.
 // "unsure": an Excel file that is locked in a way we cannot try here. The report maker tries its password.
-export type Answer = 'open' | 'locked' | 'unsure'
+// "scan": it opens, but its pages are only pictures. The report maker cannot read those.
+export type Answer = 'open' | 'locked' | 'unsure' | 'scan'
 
 const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 const letters = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
@@ -10,13 +13,13 @@ export async function opens(file: File, password = ''): Promise<Answer> {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (OLE.every((byte, i) => bytes[i] === byte)) return await excelOpens(bytes, password)
-    return letters(bytes).includes('/Encrypt') ? await pdfOpens(bytes, password) : 'open'
+    return letters(bytes.subarray(0, 1024)).includes('%PDF-') ? await pdfOpens(bytes, password) : 'open'
   } catch { return 'open' }
 }
 
 // ---------------------------------------------------------------- PDF
 
-// Loaded only when a locked PDF is chosen
+// Loaded only when a PDF is chosen
 let library: Promise<typeof import('pdfjs-dist')> | undefined
 function pdfjs() {
   library ??= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')])
@@ -26,9 +29,23 @@ function pdfjs() {
 }
 async function pdfOpens(data: Uint8Array, password: string): Promise<Answer> {
   const task = (await pdfjs()).getDocument({ data, password, verbosity: 0 })
-  try { await task.promise; return 'open' }
+  try { return await Promise.race([onlyPictures(await task.promise), new Promise<boolean>(done => setTimeout(done, 10_000, false))]) ? 'scan' : 'open' }
   catch (e) { return (e as Error).name === 'PasswordException' ? 'locked' : 'open' }
   finally { void task.destroy() }
+}
+
+const LETTERS = 60 // a page with fewer has no text of its own: "Scanned by CamScanner", a page number. The same as in the report maker
+async function onlyPictures(pdf: PDFDocumentProxy) {
+  const { OPS } = await pdfjs()
+  for (const number of new Set([1, 2, 3, pdf.numPages].filter(n => n <= pdf.numPages))) {
+    const page = await pdf.getPage(number)
+    const { items } = await page.getTextContent()
+    if (items.reduce((n, item) => n + ('str' in item ? item.str.replace(/\s/g, '').length : 0), 0) >= LETTERS) return false
+    // Letters of some fonts are drawn without our knowing which they are: that is text too
+    const { fnArray, argsArray } = await page.getOperatorList()
+    if (fnArray.reduce((n, what, i) => n + (what === OPS.showText ? (argsArray[i][0] as unknown[]).length : 0), 0) >= LETTERS) return false
+  }
+  return true
 }
 
 // ---------------------------------------------------------------- Excel
