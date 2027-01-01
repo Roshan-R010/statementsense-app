@@ -10,7 +10,7 @@ For the designs of 26 December 2026. What the website and backend send each othe
 - **1 credit = 1 report, made from 1 to 6 statement files of one bank.** The files are chosen together on the main page. If one fails, all fail and the credit comes back.
 - The report is made straight after reading. There is no separate list of statements to pick from: a workspace holds reports.
 - Nobody has a workspace at first. Uploading on the main page makes one.
-- People buy 1, 20, 50 or 100 reports for 30 days: `PLANS`.
+- People buy single reports, as many as they like in one payment (`count`), or a plan of 20, 50 or 100, all for 30 days: `PLANS`.
 - New: the numbers for the report page, and `months` for the Detailed view.
 
 ## Rules
@@ -69,6 +69,7 @@ The three settings come from Roshan when it is time. Only the publishable key (`
 | `POST /api/payments` | `StartPayment` | `StartedPayment` |
 | `GET /api/payments` | `?cursor=` | `Page<Payment>` |
 | `GET /api/payments/:id` | | `Payment` |
+| `GET /api/stats/web`, `/api/stats/bot` | `?days=` 1, 7, 30 or nothing for all | `StatsAnswer`. Only for the owner; for everyone else the address does not exist |
 
 ## Main page: from file to report
 
@@ -103,6 +104,6 @@ After 180 days the status is `removed`: the PDF and all its numbers are gone. On
 
 ## Buying credits
 
-1. `POST /api/payments` with the `plan` (an id from `PLANS`) and a new random `requestKey`.
+1. `POST /api/payments` with the `plan` (an id from `PLANS`), for `single` also the `count`, and a new random `requestKey`.
 2. Send the browser to `checkoutUrl` (Razorpay's own page).
 3. Razorpay sends the person back to `/billing?payment=<id>`. Ask `GET /api/payments/:id` until it is not `pending`, then load the account again. Never add credits in the website.

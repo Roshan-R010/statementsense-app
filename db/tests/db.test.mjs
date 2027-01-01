@@ -469,8 +469,8 @@ test("a payment adds its credits once, at the plan's price", async () => {
   await refuses(fn("api_payment", await person(), a.payment.id), "NOT_FOUND");
 });
 
-async function buy(p, plan) {
-  const { id } = (await fn("api_start_payment", p, plan, randomUUID())).payment;
+async function buy(p, plan, count = 1) {
+  const { id } = (await fn("api_start_payment", p, plan, randomUUID(), count)).payment;
   await fn("settle_payment", id, "paid");
   return id;
 }
@@ -492,6 +492,27 @@ test("everything bought ends after 30 days, also a single report; a given credit
   await refuses(start(p), "INSUFFICIENT_CREDITS");
   await buy(p, "single");
   assert.deepEqual(await balance(p), { available: 1, held: 0 }, "the ended one does not come back");
+});
+
+test("several single reports in one payment: that many times the price, and they end together", async () => {
+  const p = await person(), most = LIMITS.singlesAtOnce;
+  const { payment } = await fn("api_start_payment", p, "single", "click-0001", 7);
+  assert.deepEqual([payment.plan, payment.credits, payment.amountPaise], ["single", 7, 7 * 3900]);
+  assert.equal((await fn("api_start_payment", p, "single", "click-0001", 900)).payment.credits, 7, "the same click");
+  await Promise.all([1, 2, 3].map(() => fn("settle_payment", payment.id, "paid")));
+  let { singles } = await account(p);
+  assert.deepEqual([singles.left, days(singles), await balance(p)], [7, 30, { available: 8, held: 0 }]);
+  await queued(p); await work(good);
+  assert.equal((await account(p)).singles.left, 6);
+  await ends(p, "singles", "3 days");
+  await buy(p, "single", 2);
+  ({ singles } = await account(p));
+  assert.deepEqual([singles.left, days(singles)], [8, 3], "the day the first ones end");
+  await ends(p, "singles", "-1 minute");
+  assert.deepEqual([(await account(p)).singles, (await balance(p)).available], [null, 1]);
+  assert.equal((await fn("api_start_payment", p, "single", randomUUID(), most)).payment.amountPaise, most * 3900);
+  for (const [plan, count] of [["single", 0], ["single", -5], ["single", most + 1], ["single", null], ["starter", 2], ["pro", 0]])
+    await refuses(fn("api_start_payment", p, plan, randomUUID(), count), "INVALID_INPUT");
 });
 
 test("a plan and single reports each have their own 30 days; what ends first is used first", async () => {
@@ -542,6 +563,107 @@ test("a failed report gives its credit back, also when its 30 days ended meanwhi
     await queued(p); await ends(p, which, "-1 minute"); await work(good);
     assert.deepEqual(await balance(p), { available: 2, held: 0 }, "a finished one is not given back");
   }
+});
+
+// The owner's page
+const stats = (days = null) => fn("stats_web", days);
+const wipe = () => admin.query("truncate numbers, told");
+
+test("the owner's numbers stay when the report, and when the whole account is deleted", async () => {
+  await wipe();
+  const p = await person(9);
+  for (const r of [(id) => ({ ...good(id), aiPaise: 150, selfFix: "claude" }), (id) => ({ ...good(id), status: "ready_suspicious", bank: "SBI" }),
+    (id) => ({ ...good(id), status: "ready_check" }), { status: "failed", error: "STATEMENT_UNREADABLE", failedBank: "SBI", aiPaise: 50, selfFix: "failed" },
+    { status: "needs_password", aiPaise: 7 }]) { await queued(p); await work(r); }
+  const before = await stats(1);
+  assert.deepEqual(before.reports, { made: 3, check: 1, suspicious: 1, failed: 1 }, "one waiting for its password is not counted yet");
+  assert.deepEqual(before.reasons, [{ name: "STATEMENT_UNREADABLE", count: 1 }]);
+  assert.deepEqual(before.banks, [{ name: "HDFC", made: 2, failed: 0 }, { name: "SBI", made: 1, failed: 1 }]);
+  assert.deepEqual([before.claude.paise, before.claude.todayPaise, before.fixes], [207, 207, { claude: 1, saved: 0, failed: 1 }]);
+  assert.deepEqual([before.people.signUps, before.days.length, before.days.at(-1).made, before.days.at(-1).failed], [1, 7, 3, 1]);
+  await admin.query("delete from auth.users where id = $1", [p]);
+  const after = await stats(1);
+  for (const part of ["reports", "reasons", "banks", "claude", "fixes", "days"]) assert.deepEqual(after[part], before[part], part);
+  assert.equal(after.people.signUps, 1);
+  assert.ok(!JSON.stringify((await admin.query("select * from numbers")).rows).includes("Asha"), "no names in the numbers");
+});
+
+test("deleting a report does not give Claude's money of the day back", async () => {
+  await wipe();
+  const p = await person(9);
+  const s = await queued(p); await work((id) => ({ ...good(id), aiPaise: 9000 }));
+  await fn("api_delete_statement", p, s.id);
+  const gone = await queued(p);
+  const job = await fn("take_job");
+  assert.equal(job.aiPaiseToday, 9000);
+  await fn("api_delete_statement", p, gone.id);  // while it is being read
+  assert.equal(await fn("finish_job", job.job, job.attempt, { ...good(gone.id), aiPaise: 500 }), false);
+  await fn("claude_spent", 300);  // the worker stopped reading it
+  await queued(p);
+  const next = await fn("take_job");
+  assert.equal(next.aiPaiseToday, 9800);
+  await admin.query("update numbers set day = day - 1");
+  await fn("finish_job", next.job, next.attempt, { status: "failed", error: "SERVICE_UNAVAILABLE", files: [] });
+  await queued(p);
+  assert.equal((await fn("take_job")).aiPaiseToday, 0, "a new day in India");
+  assert.equal(await fn("finish_job", next.job, next.attempt, { ...good(next.report), aiPaise: 1 }), false);
+  assert.equal((await stats()).claude.paise, 9800, "told twice: counted once");
+});
+
+test("strange answers of the report maker never stop a report, and are not counted as they are", async () => {
+  await wipe();
+  const p = await person(9);
+  await queued(p);
+  assert.equal((await work((id) => ({ ...good(id), selfFix: "<b>", bank: "B".repeat(500) }))).done, true);
+  const s = await stats(1);
+  assert.deepEqual(s.fixes, { claude: 0, saved: 0, failed: 0 });
+  assert.equal(s.banks[0].name.length, 60);
+});
+
+test("sign-ins, visits, money and customers", async () => {
+  await wipe();
+  await admin.query("update profiles set last_seen_at = null");
+  await admin.query("delete from payments");
+  const [p, q] = [await person(0), await person(0)];
+  const at = new Date(Date.now() - 60_000).toISOString();
+  for (let i = 0; i < 3; i++) await fn("seen", p, at);
+  await fn("seen", q, new Date(Date.now() - 9 * 86400_000).toISOString());  // stayed signed in
+  let s = await stats(1);
+  assert.deepEqual(s.people, { signUps: 2, signIns: 1, active: 2 });
+  await fn("seen", p, new Date().toISOString());
+  assert.equal((await stats(1)).people.signIns, 2);
+  await buy(p, "starter"); await buy(p, "single"); await buy(q, "single");
+  const old = await one("select id from payments where user_id = $1", [q]);
+  await pool.query("update payments set settled_at = now() - interval '20 days' where id = $1", [old.id]);
+  await fn("api_start_payment", q, "pro", randomUUID());  // never paid
+  s = await stats(7);
+  assert.deepEqual(s.money, { paise: 73800, plans: [{ plan: "starter", payments: 1, paise: 69900 }, { plan: "single", payments: 1, paise: 3900 }] });
+  assert.equal((await stats(30)).money.paise, 77700);
+  assert.equal((await stats()).money.paise, 77700);
+  const mine = s.customers.find((c) => c.who === `${p}@example.com`);
+  assert.deepEqual([mine.plan, mine.left, mine.reports, mine.paidPaise], ["starter", 21, 0, 73800]);
+  assert.match(mine.lastAt, /Z$/);
+  await later((await start(p)).id, "status = 'uploading'");
+  for (const bad of [0, -1, 5000]) await refuses(stats(bad), "INVALID_INPUT");
+});
+
+test("the bot's numbers and the report maker's limit are kept as they were last told", async () => {
+  await wipe();
+  assert.equal(await fn("stats_bot", 7), null);
+  assert.deepEqual([(await stats(1)).claude.limitPaise, (await stats(1)).workerAt], [null, null]);
+  await fn("tell", "worker", JSON.stringify({ limitPaise: 10000 }));
+  const made = (n) => ({ reports: { made: n } });
+  await fn("tell", "bot", JSON.stringify({ customers: [{ who: "…4821" }], periods: { 1: made(1), 7: made(7), all: made(9) } }));
+  await fn("tell", "bot", JSON.stringify({ customers: [{ who: "…4821" }], periods: { 1: made(2), 7: made(8), all: made(10) } }));
+  const bot = await fn("stats_bot", 7);
+  assert.deepEqual([bot.reports.made, bot.customers, (await fn("stats_bot", null)).reports.made], [8, [{ who: "…4821" }], 10]);
+  assert.match(bot.at, /Z$/);
+  assert.equal(await fn("stats_bot", 30), null);
+  const s = await stats(1);
+  assert.equal(s.claude.limitPaise, 10000);
+  assert.match(s.workerAt, /Z$/);
+  await refuses(fn("tell", "other", "{}"), "INVALID_INPUT");
+  await refuses(fn("tell", "bot", JSON.stringify({ x: "y".repeat(600_000) })), "INVALID_INPUT");
 });
 
 test("visitors and signed-in browsers cannot read tables or call functions", async () => {

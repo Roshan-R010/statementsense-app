@@ -10,9 +10,14 @@ import json
 import os
 import sys
 from pathlib import Path
+from time import monotonic
 
 from cloud_worker.claude import Asking
 from cloud_worker.closed import close
+
+LONGEST = 15 * 60  # for one report: then the worker stops it
+LATEST_FIX = 8 * 60  # the self-fix takes 5 minutes at most, and the report is still to be made
+MEMORY = "claude"  # the folder's folder of codes that worked
 
 
 def run(folder: Path, files: list[dict], claude=None) -> dict:
@@ -27,15 +32,21 @@ def run(folder: Path, files: list[dict], claude=None) -> dict:
         (folder / "stage.new").write_text(now)
         (folder / "stage.new").replace(folder / "stage")
 
-    reader = None
+    reader = purse = None
+    started = monotonic()
     if claude is not None:
         from analyser.layout_ai import LayoutReader
         reader = LayoutReader(claude)
         reader.on_call = lambda: stage("learning_format")
+        from analyser.selffix_ask import Purse
+        purse = Purse(claude, on_call=reader.on_call)  # one for all files: they are of one bank, and a code that worked is free
     state = {f["id"]: "waiting" for f in files}
     outcomes = []
+    fixes = set()  # what the self-fix did, for the owner's numbers
 
     def result(**more) -> dict:
+        if fixes:
+            more["selfFix"] = next(how for how in ("claude", "failed", "saved") if how in fixes)
         return {**more, "files": [{"id": k, "state": v} for k, v in state.items()]}
 
     given = [f["password"] for f in files if f["password"]]
@@ -48,9 +59,13 @@ def run(folder: Path, files: list[dict], claude=None) -> dict:
         else:
             state[f["id"]] = "wrong_password" if f["password"] else "needs_password"
             continue
+        if service.wants_self_fix(folder / f["path"], outcome, reader) and monotonic() - started < LATEST_FIX:
+            outcome = service.self_fix(folder / f["path"], password, outcome, reader, purse)
+            fixes.add("saved" if outcome.self_fixed.startswith("saved fix") else "claude" if outcome.self_fixed else "failed")
         if not outcome.ok:
             state[f["id"]] = "failed"
-            return result(status="failed", error=failed(outcome))
+            bank = outcome.loaded.statement.bank if outcome.loaded else None
+            return result(status="failed", error=failed(outcome), **({"failedBank": bank} if bank and bank != service.UNKNOWN else {}))
         state[f["id"]] = "ok"
         outcome.loaded.file_name = f["name"]
         outcomes.append(outcome)
@@ -74,5 +89,6 @@ if __name__ == "__main__":
     os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
     given = json.loads(sys.stdin.buffer.readline())
     close(where)
+    os.environ["AI_MEMORY"] = str(where / MEMORY)
     got = run(where, given, Asking(sys.stdin.buffer, questions) if os.environ.get("ASK_CLAUDE") else None)
     (where / "result.json").write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")

@@ -7,7 +7,7 @@ analyser="${ANALYSER_DIR:-../Analyser}" image=statementsense-worker-test
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 mkdir "$work/Analyser" "$work/app"
 # Only what is in git, with today's changes: never real statements or keys
-(cd "$analyser" && git ls-files -z --cached --others --exclude-standard analyser requirements.txt | tar --null -cf - -T -) | tar -xf - -C "$work/Analyser"
+(cd "$analyser" && git ls-files -z --cached --others --exclude-standard analyser requirements.txt tests/hard_statement.py | tar --null -cf - -T -) | tar -xf - -C "$work/Analyser"
 git ls-files -z --cached --others --exclude-standard worker contracts secure | tar --null -cf - -T - | tar -xf - -C "$work/app"
 cat > "$work/Dockerfile" <<'D'
 FROM mcr.microsoft.com/playwright/python:v1.49.1-noble

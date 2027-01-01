@@ -15,6 +15,8 @@ Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/statementsense/browsers
 Environment=HOME=/var/lib/statementsense/home
 # What Claude answered: the same page is never paid for twice
 Environment=AI_MEMORY=/var/lib/statementsense/home/claude
+# The Telegram bot's numbers for the owner's page (Analyser: numbers.py writes them)
+Environment=WORKER_BOT_NUMBERS=/var/lib/statementsense/bot/numbers.json
 Environment=PYTHONDONTWRITEBYTECODE=1
 Restart=always
 RestartSec=10
