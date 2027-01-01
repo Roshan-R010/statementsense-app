@@ -55,6 +55,7 @@ export const LIMITS = {
   reportsAtOnce: 5, // for one person, on all tabs and devices together. More: REPORT_IN_PROGRESS
   maxFileBytes: 20 * 1024 * 1024,
   workspaceNameLength: 60,
+  singlesAtOnce: 1000, // single reports in one payment
   uploadHours: 24, // the uploaded files are deleted once the report is ready, and after 24 hours at the latest
   reportDays: 180,
 } as const;
@@ -238,6 +239,32 @@ export interface FilesArrived { passwords?: GivePassword[] } // of the locked fi
 export interface ReportPdf { url: string; expiresAt: string }
 export interface StartPayment {
   plan: PlanId;
-  requestKey: string; // a new random id per click; reuse it when retrying, so nobody pays twice
+  count?: number; // only for "single": how many, 1 to LIMITS.singlesAtOnce. Left out: 1. The price is that many times the plan's
+  requestKey: string; // a new random id per click, and when plan or count changes; reuse it when retrying, so nobody pays twice
 }
 export interface StartedPayment { payment: Payment; checkoutUrl: string }
+
+/** The owner's page. The website's own numbers, or the Telegram bot's: never added together. */
+export interface Stats {
+  /** When these were counted. */
+  at: string
+  /** For the bot, `made` counts reports; the others count statements. */
+  reports: { made: number; check: number; suspicious: number; failed: number }
+  /** Why they failed. The website: an ErrorCode. */
+  reasons: { name: string; count: number }[]
+  banks: { name: string; made: number; failed: number }[]
+  /** At least the last 7 days, at most 90. */
+  days: { day: string; made: number; failed: number }[]
+  /** signIns: null where nobody signs in (the bot). */
+  people: { signUps: number; signIns: number | null; active: number }
+  money: { paise: number; plans: { plan: string; payments: number; paise: number }[] }
+  /** limitPaise: the most Claude may cost in a day. null: not known yet. */
+  claude: { paise: number; todayPaise: number; limitPaise: number | null }
+  /** Claude's last step: it wrote the fix, one that worked before was enough, or nothing helped. */
+  fixes: { claude: number; saved: number; failed: number }
+  /** When the report maker was last heard. null: never, or the bot. */
+  workerAt: string | null
+  customers: { who: string; plan: string | null; left: number; reports: number; paidPaise: number; lastAt: string | null }[]
+}
+/** stats: null while the bot has not sent its numbers yet. */
+export interface StatsAnswer { stats: Stats | null }

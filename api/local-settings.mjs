@@ -26,7 +26,7 @@ const settings = {
   WORKER_PUBLIC_KEY: createPublicKey(createPrivateKey(readFileSync(file))).export({ type: "spki", format: "der" }).toString("base64"),
   APP_URL: get("APP_URL") || "http://127.0.0.1:5180",
 };
-for (const name of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RESEND_API_KEY", "EMAIL_FROM"]) if (get(name)) settings[name] = get(name);
+for (const name of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_USER_ID"]) if (get(name)) settings[name] = get(name);
 writeFileSync(here(".dev.vars"), Object.entries(settings).map(([k, v]) => `${k}="${v}"\n`).join(""), { mode: 0o600 });
 console.log("wrote api/.dev.vars:", Object.keys(settings).join(", "));
 const worker = { SUPABASE_URL: settings.SUPABASE_URL, SUPABASE_SECRET_KEY: settings.SUPABASE_SECRET_KEY,

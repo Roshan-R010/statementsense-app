@@ -10,6 +10,8 @@ echo "1/5 Its own user and folders"
 id ssworker >/dev/null 2>&1 || sudo useradd --system --home-dir "$state/home" --shell /usr/sbin/nologin ssworker
 sudo install -d -m 755 "$state" /etc/statementsense
 sudo install -d -o ssworker -g ssworker -m 700 "$state/home"
+# The bot writes its numbers here, the worker reads them, nobody else can
+sudo install -d -o ubuntu -g ssworker -m 2750 "$state/bot"
 [ -e "$state/heavy.lock" ] || sudo install -m 644 /dev/null "$state/heavy.lock"
 
 echo "2/5 Its own copy of Analyser, at the tested version"

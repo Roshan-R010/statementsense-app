@@ -237,6 +237,24 @@ test("buying a plan: added once, only when Razorpay says paid", async () => {
   assert.equal((await p.call("GET", `/payments/${old}`)).body.status, "cancelled");
 });
 
+test("several single reports in one payment", async () => {
+  const p = await person();
+  const buy = (plan, count, requestKey = randomUUID()) => p.call("POST", "/payments", { plan, count, requestKey });
+  const before = links.size, key = randomUUID();
+  for (const bad of [0, -1, 1.5, 1001, "5", [5], true, 1e99]) assert.equal((await buy("single", bad)).body.code, "INVALID_INPUT", String(bad));
+  assert.equal((await buy("starter", 2)).body.code, "INVALID_INPUT");
+  assert.equal(links.size, before, "nothing was started");
+  const { payment } = (await buy("single", 5, key)).body;
+  assert.equal((await buy("single", 5, key)).body.payment.id, payment.id);
+  const link = nth(before + 1);
+  assert.deepEqual([payment.credits, payment.amountPaise, link.asked.amount, link.asked.description, links.size], [5, 19500, 19500, "StatementSense: 5 reports for 30 days", before + 1]);
+  Object.assign(link, { status: "paid", amount_paid: 3900 });
+  assert.equal((await p.call("GET", "/account")).body.credits.available, 1, "less was paid than asked");
+  link.amount_paid = 19500;
+  const { credits, singles } = (await p.call("GET", "/account")).body;
+  assert.deepEqual([credits.available, singles.left], [6, 5]);
+});
+
 test("deleting an account", async () => {
   const p = await person();
   assert.equal((await p.call("DELETE", "/account")).status, 204);
@@ -391,4 +409,45 @@ test("no email possible: signing in still works", async () => {
   signedIn = { created_at: ago(2000), last_sign_in_at: ago(1000) };
   for (emailDown of [() => json({ message: "no" }, 403), () => { throw new TypeError("fetch failed"); }])
     assert.equal((await p.call("GET", "/account")).status, 200);
+});
+
+// The owner's page. What must never happen: anyone else learning that it exists
+test("only the owner sees the numbers; everyone else gets the same answer as for an address that does not exist", async () => {
+  const owner = await person(), other = await person();
+  const on = { ADMIN_USER_ID: owner.id };
+  const nowhere = await other.call("GET", "/nothing-here", undefined, on);
+  assert.equal(nowhere.status, 404);
+  for (const path of ["/stats/web", "/stats/bot", "/stats/web?days=7", "/stats/web?days=x", "/stats/other"]) {
+    const r = await other.call("GET", path, undefined, on);
+    assert.deepEqual([r.status, r.body], [nowhere.status, nowhere.body], path);
+    for (const auth of [undefined, "Bearer nonsense", `Bearer ${owner.id}`, `Bearer token-${randomUUID()}`])
+      assert.equal((await call("GET", path, undefined, auth, on)).status, 401, path);
+  }
+  // Saying that one is the owner does not help
+  signedIn = { email: `${owner.id}@example.com`, user_metadata: { role: "admin", sub: owner.id }, role: "service_role" };
+  for (const path of ["/stats/web", `/stats/web?user=${owner.id}&ADMIN_USER_ID=${other.id}`])
+    assert.equal((await other.call("GET", path, undefined, on)).status, 404);
+  signedIn = {};
+  for (const off of [{}, { ADMIN_USER_ID: "" }, { ADMIN_USER_ID: " " }]) assert.equal((await owner.call("GET", "/stats/web", undefined, off)).status, 404, "no owner set: nobody");
+  for (const method of ["POST", "DELETE", "PATCH"]) assert.equal((await owner.call(method, "/stats/web", method === "DELETE" ? undefined : {}, on)).status, 404);
+
+  const mine = await owner.call("GET", "/stats/web?days=7", undefined, on);
+  assert.equal(mine.status, 200);
+  assert.equal(mine.headers.get("cache-control"), "no-store");
+  assert.ok(mine.body.stats.customers.some((c) => c.who === `${other.id}@example.com`));
+  for (const days of ["", "1", "7", "30"]) assert.equal((await owner.call("GET", `/stats/web?days=${days}`, undefined, on)).status, 200);
+  for (const days of ["0", "-1", "2", "7.5", "x", "99999999999"]) assert.equal((await owner.call("GET", `/stats/web?days=${days}`, undefined, on)).body.code, "INVALID_INPUT");
+  assert.deepEqual((await owner.call("GET", "/stats/bot", undefined, on)).body, { stats: null });
+});
+
+test("opening the website counts as a visit, and nothing goes wrong when it cannot be counted", async () => {
+  const owner = await person(), on = { ADMIN_USER_ID: owner.id };
+  const people = async () => (await owner.call("GET", "/stats/web?days=1", undefined, on)).body.stats.people;
+  const before = await people(), p = await person();
+  signedIn = { last_sign_in_at: new Date().toISOString(), created_at: new Date().toISOString() };
+  for (let i = 0; i < 3; i++) await p.call("GET", "/account");
+  const after = await people();
+  assert.deepEqual([after.active - before.active, after.signIns - before.signIns], [1, 1]);
+  await admin.query("alter function seen(uuid, timestamptz) rename to seen_away");
+  try { assert.equal((await p.call("GET", "/account")).status, 200); } finally { await admin.query("alter function seen_away(uuid, timestamptz) rename to seen"); }
 });

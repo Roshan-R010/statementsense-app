@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import padding
 
 from cloud_worker import closed
 from cloud_worker.claude import Claude
+from cloud_worker.read_one import LONGEST, MEMORY
 from cloud_worker.store import Store
 from cloud_worker.turn import my_turn, open_lock
 
@@ -30,17 +31,17 @@ log = logging.getLogger("cloud_worker")
 IDLE_SECONDS = 3
 CLEAN_EVERY = 300
 ALIVE_EVERY = 30  # the database gives a job to someone else after 5 silent minutes
-LONGEST = 15 * 60
 STAGES = ("learning_format", "building_report")
 ENDS = ("ready", "ready_check", "ready_suspicious", "needs_password", "failed")
+BOT_SILENT, MOST_NUMBERS = 15 * 60, 500_000
 MOST_DISK = 1000 * closed.MB
 KEPT_FROM_CHILD = ("SUPABASE_", "WORKER_", "DATABASE_URL", "ANTHROPIC_", "AI_", "HEAVY_LOCK")  # the process that opens strangers' files never sees our keys
 
 
 class Worker:
     def __init__(self, store: Store, private_key, analyser: Path, ai_rupees_a_day: float = 0, longest: float = LONGEST,
-                 command: list[str] | None = None, lock: str = ""):
-        self.lock = lock
+                 command: list[str] | None = None, lock: str = "", bot_numbers: str = ""):
+        self.lock, self.bot_numbers = lock, bot_numbers
         self.store, self.key, self.analyser = store, private_key, analyser
         self.ai_rupees_a_day, self.longest = ai_rupees_a_day, longest
         self.claude: Claude | None = None  # of the report being made
@@ -73,6 +74,8 @@ class Worker:
                 result = {"status": "failed", "error": "SERVICE_UNAVAILABLE"}
             if result is None:
                 log.info("job %s: no longer wanted", job["job"])
+                if self.claude and self.claude.paise:
+                    self.store.run("claude_spent", p_paise=self.claude.paise)  # the day's limit counts it all the same
                 return True
             result["aiPaise"] = self.claude.paise if self.claude else 0  # also when it crashed: the day's limit counts it
             path = None
@@ -100,6 +103,7 @@ class Worker:
         claude = self.claude = Claude(left) if os.environ.get("ANTHROPIC_API_KEY") and left > 0 else None
         if claude:
             env["ASK_CLAUDE"] = "1"
+            claude.give_codes(folder / MEMORY)
         before = closed.adopt()
         # Its output is thrown away, or read only for questions to Claude: an error text can hold customer data
         child = subprocess.Popen([*self.command, str(folder)], cwd=folder, env=env, stdin=subprocess.PIPE,
@@ -128,6 +132,8 @@ class Worker:
             raise RuntimeError
         if result["status"].startswith("ready"):
             closed.read_plain(folder / "report.pdf")
+        if claude:
+            claude.keep_codes(folder / MEMORY)
         return result
 
     def wait(self, child: subprocess.Popen, me: dict, folder: Path) -> bool:
@@ -162,6 +168,18 @@ class Worker:
             self.store.delete(paths)
             self.store.run("files_deleted", p_paths=paths)
 
+    def tell(self) -> None:
+        """For the owner's page: our limit, and the numbers the Telegram bot wrote down. Nothing waits for it."""
+        try:
+            self.store.run("tell", p_name="worker", p_value={"limitPaise": round(self.ai_rupees_a_day * 100)})
+            if not self.bot_numbers or time.time() - os.lstat(self.bot_numbers).st_mtime > BOT_SILENT:
+                return  # the page then shows when it was last heard
+            numbers = json.loads(closed.read_plain(Path(self.bot_numbers), MOST_NUMBERS))
+            if isinstance(numbers, dict):
+                self.store.run("tell", p_name="bot", p_value=numbers)
+        except Exception as e:  # noqa: BLE001
+            log.warning("the numbers were not told: %s", type(e).__name__)
+
     def forever(self) -> None:
         cleaned = -CLEAN_EVERY
         while True:
@@ -169,6 +187,7 @@ class Worker:
                 if time.monotonic() - cleaned >= CLEAN_EVERY:
                     cleaned = time.monotonic()
                     self.clean()
+                    self.tell()
                 if self.one():
                     continue
             except Exception as e:  # noqa: BLE001 - keep going: a job left halfway is given out again
@@ -208,7 +227,8 @@ def main() -> None:
     os.close(open_lock(lock))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     Worker(Store(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), key, Path(os.environ["ANALYSER_DIR"]),
-           float(os.environ.get("AI_RUPEES_A_DAY", "0")), lock=lock).forever()
+           float(os.environ.get("AI_RUPEES_A_DAY", "0")), lock=lock,
+           bot_numbers=os.environ.get("WORKER_BOT_NUMBERS", "")).forever()
 
 
 if __name__ == "__main__":
