@@ -14,7 +14,14 @@
 .plan-list em { padding: 4px 9px; border-radius: 30px; background: #0f172a; color: #fff; font-size: 12px; font-style: normal; font-weight: 500; white-space: nowrap; }
 .plan-list p { margin: 0; color: #33475a; font-size: 14.5px; line-height: 1.5; }
 .plan-list .plan-price { margin: 18px 0 4px; color: #0f172a; font-size: 34px; font-weight: 600; letter-spacing: -.035em; line-height: 1.15; }
-.plan-list button { width: 100%; margin-top: 20px; }
+.plan-buy { display: flex; align-self: stretch; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.plan-buy > button { flex: 1 1 90px; }
+.how-many { display: flex; flex: 1 1 124px; height: 46px; overflow: hidden; border: 1px solid #14181c; border-radius: 12px; background: #fff; }
+.how-many button { flex: 0 0 38px; padding: 0; border: 0; background: none; color: #0f172a; font-size: 20px; line-height: 1; }
+@media (hover: hover) { .how-many button:hover:not(:disabled) { background: #0f172a; color: #fff; } }
+.how-many button:disabled { color: #9aa8b2; cursor: default; }
+.how-many input { flex: 1; width: 0; min-width: 0; padding: 0; border: 0; background: none; color: #0f172a; font-weight: 600; text-align: center; }
+.how-many :is(button, input):focus-visible { outline-offset: -3px; }
 .billing-screen :is(.buy-problem, .plan-note) { margin: 16px 13px 0; font-size: 14.5px; }
 .billing-screen .plan-note { color: #33475a; }
 .payment-result .green-button { margin-top: 10px; text-decoration: none; }
@@ -39,7 +46,7 @@
   .plan-list { grid-template-columns: 1fr; gap: 12px; margin-right: 0; margin-left: 0; }
   .plan-list li { padding: 18px; }
   .plan-list .plan-price { position: absolute; top: 14px; right: 18px; margin: 0; font-size: 25px; }
-  .plan-list button { margin-top: 14px; }
+  .plan-buy { margin-top: 14px; }
   .payment-list li { flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; }
   .payment-list time { width: 100%; }
 }

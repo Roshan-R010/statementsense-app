@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend, creditsChanged, problemOf, useLoaded } from '../../backend'
 import { LoadError } from '../../components/ErrorPage'
-import { PLANS, type Page, type Payment, type PaymentStatus, type PlanId } from '../../../../contracts/v2/types'
+import { LIMITS, PLANS, type Page, type Payment, type PaymentStatus, type PlanId } from '../../../../contracts/v2/types'
 import { keep, kept } from '../upload/kept'
 import './billing.css'
 
@@ -33,10 +33,11 @@ export default function BillingPage() {
   const [waiting, setWaiting] = useState(0) // files chosen already, kept in this browser
   useEffect(() => { void kept().then(before => setWaiting(before?.files.length ?? 0)) }, [])
   const [busy, setBusy] = useState<PlanId | 'more' | ''>('')
+  const [singles, setSingles] = useState(1) // how many single reports to buy. 0: the box is empty
   const [problem, setProblem] = useState('')
   const [moreProblem, setMoreProblem] = useState('')
-  // The same key when trying the same plan again, so nobody pays twice
-  const request = useRef<{ plan?: PlanId, key: string }>({ key: '' })
+  // The same key when trying the same again, so nobody pays twice
+  const request = useRef<{ plan?: PlanId, many?: number, key: string }>({ key: '' })
   const list = [...first.value?.items ?? [], ...more?.items ?? []]
   const next = more ? more.nextCursor : first.value?.nextCursor
   const status = back.value?.status
@@ -52,10 +53,11 @@ export default function BillingPage() {
   }, [reloadPerson, reloadPayments])
 
   async function pay(plan: PlanId) {
-    if (busy) return
+    const many = plan === 'single' ? singles : 1
+    if (busy || !many) return
     setBusy(plan); setProblem('')
-    if (request.current.plan !== plan) request.current = { plan, key: crypto.randomUUID() }
-    try { window.location.assign((await backend.startPayment(plan, request.current.key)).checkoutUrl) }
+    if (request.current.plan !== plan || request.current.many !== many) request.current = { plan, many, key: crypto.randomUUID() }
+    try { window.location.assign((await backend.startPayment(plan, request.current.key, many)).checkoutUrl) }
     catch (e) { setProblem(problemOf(e).message); setBusy('') }
   }
   /** Paid: the report of the files that were waiting starts by itself. */
@@ -71,7 +73,7 @@ export default function BillingPage() {
     catch (e) { setMoreProblem(problemOf(e).message) } finally { setBusy('') }
   }
   const running = person.value?.plan
-  const singles = person.value?.singles
+  const unused = person.value?.singles
   const failed = person.error || first.error
   const again = useCallback(() => { reloadPerson(); reloadPayments() }, [reloadPerson, reloadPayments])
 
@@ -83,14 +85,19 @@ export default function BillingPage() {
         {status && <div className={`state-panel payment-result status-${status}`} role="status"><strong>{results[status].title}</strong><p>{results[status].text}</p>{status === 'paid' && <button className="green-button" onClick={make}>{waiting ? 'Generate your report' : 'Make a report'}</button>}</div>}
         {back.error && back.error.code !== 'NOT_FOUND' && <div className="state-panel" role="alert"><strong>We could not check your payment</strong><p>Please do not pay again yet. {back.error.message}</p><button className="outline-button" onClick={back.reload}>Check again</button></div>}
         <div className="billing-top">
-          <div className="billing-balance"><h1 id="billing-title">{credits(person.value.credits.available)} left</h1><p>1 credit = 1 report</p>{waiting > 0 && person.value.credits.available === 0 && <p><b>Your {waiting === 1 ? 'statement is' : `${waiting} statements are`} ready.</b> Choose a plan to get the report.</p>}{running && <p><b>{nameOf(running.id)}</b>: {credits(running.left)} until {day(running.endsAt)}</p>}{singles && <p><b>{singles.left === 1 ? 'Single report' : 'Single reports'}</b>: {credits(singles.left)}{singles.left > 1 ? ', the first one' : ''} until {day(singles.endsAt)}</p>}{person.value.credits.held > 0 && <p>{credits(person.value.credits.held)} more on hold for a report being made.</p>}</div>
+          <div className="billing-balance"><h1 id="billing-title">{credits(person.value.credits.available)} left</h1><p>1 credit = 1 report</p>{waiting > 0 && person.value.credits.available === 0 && <p><b>Your {waiting === 1 ? 'statement is' : `${waiting} statements are`} ready.</b> Choose a plan to get the report.</p>}{running && <p><b>{nameOf(running.id)}</b>: {credits(running.left)} until {day(running.endsAt)}</p>}{unused && <p><b>{unused.left === 1 ? 'Single report' : 'Single reports'}</b>: {credits(unused.left)}{unused.left > 1 ? ', the first to end on' : ' until'} {day(unused.endsAt)}</p>}{person.value.credits.held > 0 && <p>{credits(person.value.credits.held)} more on hold for a report being made.</p>}</div>
         </div>
-        <ul className="plan-list">{PLANS.map(plan => <li key={plan.id} className={plan.id === wanted ? 'wanted' : ''}>
+        <ul className="plan-list">{PLANS.map(plan => { const many = plan.id === 'single' ? singles || 1 : 1; const reports = plan.reports * many; return <li key={plan.id} className={plan.id === wanted ? 'wanted' : ''}>
           <h2>{plan.name}{plan.id === 'pro' && <em>★ Popular</em>}</h2>
-          <p className="plan-price">{rupees(plan.pricePaise)}</p>
-          <p>{plan.reports} {plan.reports === 1 ? 'report' : 'reports'} · {plan.days} days</p>
-          <button type="button" className={plan.id === (wanted ?? 'pro') ? 'green-button' : 'outline-button'} aria-label={`Buy ${plan.name}`} autoFocus={plan.id === wanted} disabled={busy !== ''} onClick={() => pay(plan.id)}>{busy === plan.id ? 'Opening…' : 'Buy'}</button>
-        </li>)}</ul>
+          <p className="plan-price">{rupees(plan.pricePaise * many)}</p>
+          <p>{count(reports)} {reports === 1 ? 'report' : 'reports'} · {plan.days} days</p>
+          <div className="plan-buy">{plan.id === 'single' && <div className="how-many" role="group" aria-label="How many reports">
+            <button type="button" aria-label="One less" disabled={busy !== '' || singles <= 1} onClick={() => setSingles(singles - 1)}>−</button>
+            <input inputMode="numeric" aria-label="Number of reports" value={singles || ''} disabled={busy !== ''} onFocus={event => event.target.select()} onBlur={() => setSingles(singles || 1)}
+              onChange={event => setSingles(Math.min(Number(event.target.value.replace(/\D/g, '')), LIMITS.singlesAtOnce))}/>
+            <button type="button" aria-label="One more" disabled={busy !== '' || singles >= LIMITS.singlesAtOnce} onClick={() => setSingles(singles + 1)}>+</button>
+          </div>}<button type="button" className={plan.id === (wanted ?? 'pro') ? 'green-button' : 'outline-button'} aria-label={`Buy ${plan.name}`} autoFocus={plan.id === wanted} disabled={busy !== '' || (plan.id === 'single' && !singles)} onClick={() => pay(plan.id)}>{busy === plan.id ? 'Opening…' : 'Buy'}</button></div>
+        </li> })}</ul>
         {problem && <p className="error buy-problem" role="alert">{problem}</p>}
         {running && <p className="plan-note">Buying a plan now starts a new 30 days{running.left > 0 && `, and your ${count(running.left)} unused ${running.left === 1 ? 'credit moves' : 'credits move'} into it`}.</p>}
         <h2 className="payments-title">Past payments</h2>
