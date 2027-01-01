@@ -72,6 +72,7 @@ export function realBackend(signIn: SignIn): Backend {
     retry: id => ask('POST', `/reports/${at(id)}/retry`),
     payments: cursor => ask('GET', `/payments${cursor ? `?cursor=${at(cursor)}` : ''}`),
     payment: id => ask('GET', `/payments/${at(id)}`),
-    startPayment: (plan, requestKey) => ask('POST', '/payments', { plan, requestKey }),
+    startPayment: (plan, requestKey, count) => ask('POST', '/payments', { plan, count, requestKey }),
+    stats: (which, days) => ask('GET', `/stats/${which}${days ? `?days=${days}` : ''}`),
   }
 }

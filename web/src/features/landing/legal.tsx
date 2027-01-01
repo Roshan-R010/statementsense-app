@@ -43,11 +43,11 @@ export const legalPages: Record<string, { title: string, date: string, text: Rea
     <h2>10. Changes and law</h2>
     <p>We may update these terms; the date above shows the latest version. They are governed by the laws of India. Courts in Chennai, Tamil Nadu have jurisdiction.</p>
     <h2>11. Contact</h2><p>{mail}</p></> },
-  '/privacy': { title: 'Privacy Policy', date: '30 December 2026', text: <>
+  '/privacy': { title: 'Privacy Policy', date: '1 January 2027', text: <>
     <p>This policy is about the StatementSense website: what we collect, why, who it goes to and how long we keep it. {bot}</p>
     <h2>1. What we keep</h2>
     <ul>
-      <li>Your name and email address from Google, to give you an account.</li>
+      <li>Your name and email address from Google, to give you an account, and when you last signed in and visited.</li>
       <li>Your workspaces and reports, and the names of the files you uploaded.</li>
       <li>Payments, amounts and credits, for billing.</li>
       <li>Technical records, such as times and internet addresses, for security.</li>
@@ -63,7 +63,7 @@ export const legalPages: Record<string, { title: string, date: string, text: Rea
       <li><b>Google</b> signs you in.</li>
       <li><b>Supabase</b> and <b>Cloudflare</b> run our database, private file storage and connections.</li>
       <li><b>Amazon Web Services</b> runs the computer that makes the reports.</li>
-      <li><b>Anthropic (Claude AI)</b> may receive masked text from a statement’s first pages when its layout is new to us, to recognise the columns. Dates and bank details may remain, and masking can miss something. It never receives the file or its password.</li>
+      <li><b>Anthropic (Claude AI)</b> may receive masked text from a statement when our reader needs help: its first pages when the layout is new to us, its first and last pages to find the opening balance, and some entries when they cannot be read. Dates and bank details may remain, and masking can miss something. It never receives the file or its password.</li>
       <li><b>Resend</b> sends our emails, such as the one after you sign in. It receives your email address, never a statement.</li>
       <li><b>Razorpay</b> takes payments, under its <a href="https://razorpay.com/privacy/">own policy</a>. We never see your card details.</li>
     </ul>
