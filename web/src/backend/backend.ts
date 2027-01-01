@@ -1,6 +1,6 @@
 // What the pages can ask. real.ts asks our API; sample.ts answers with invented data. index.ts chooses.
 import { errors } from '../../../contracts/v2/samples'
-import type { Account, ApiError, Page, Payment, PlanId, Report, ReportPage, StartedPayment, Workspace } from '../../../contracts/v2/types'
+import type { Account, ApiError, Page, Payment, PlanId, Report, ReportPage, StartedPayment, StatsAnswer, Workspace } from '../../../contracts/v2/types'
 
 /** Every failure a page sees. Its message is safe to show. */
 export class Problem extends Error {
@@ -36,5 +36,8 @@ export interface Backend {
   retry(id: string): Promise<Report>
   payments(cursor?: string): Promise<Page<Payment>>
   payment(id: string): Promise<Payment>
-  startPayment(plan: PlanId, requestKey: string): Promise<StartedPayment>
+  /** many: only for single reports */
+  startPayment(plan: PlanId, requestKey: string, many?: number): Promise<StartedPayment>
+  /** The owner's page. Anyone else gets NOT_FOUND. days: null is everything */
+  stats(which: 'web' | 'bot', days: number | null): Promise<StatsAnswer>
 }

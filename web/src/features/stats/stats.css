@@ -1,0 +1,62 @@
+.content-screen.stats-screen { max-width: 1440px; margin: 27px auto 0; padding: 0 48px 48px; }
+.stats-screen .page-name { margin: 0; color: #0f172a; font-size: 14px; font-weight: 500; line-height: 20px; }
+.stats-top { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; margin: 26px 0 22px; }
+.stats-top nav { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: #f3fbf7; }
+.stats-top nav button { min-width: 84px; height: 36px; border: 0; border-radius: 10px; background: none; color: #17283d; font-size: 15px; font-weight: 500; }
+.stats-top nav button[aria-current] { background: #181d22; color: #fff; }
+.stats-period { width: 190px; }
+.stats-top p { margin: 0 0 0 auto; color: #33475a; font-size: 14px; }
+.stats-late { margin: 0 0 18px; padding: 13px 18px; border-radius: 12px; background: #fff3dc; color: #5f3a00; font-size: 15px; }
+.stats-none { margin: 0; padding: 60px 0; color: #33475a; font-size: 16px; text-align: center; }
+.stats-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.stats-tiles li, .stats-box { position: relative; min-width: 0; padding: 20px 22px; border-radius: 16px; background: #f3fbf7; }
+/* The same black chalk line as the workspace boxes. The filter is in App.tsx. */
+.stats-tiles li::before, .stats-box::before { position: absolute; inset: 0; border: 2px solid #14181c; border-radius: 16px; filter: url(#chalk); content: ''; pointer-events: none; }
+.stats-screen h2 { margin: 0; color: #0f172a; font-size: 16px; font-weight: 600; }
+.stats-tiles strong { display: block; margin: 12px 0 4px; color: #0f172a; font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; overflow-wrap: anywhere; }
+.stats-tiles p, .stats-box > p { margin: 0; color: #33475a; font-size: 14.5px; line-height: 1.5; }
+.stats-box { margin-top: 16px; }
+.stats-box > p { margin-top: 12px; }
+.stats-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.stats-box dl { margin: 10px 0 0; }
+.stats-box dl div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid #cfe6dd; font-size: 15px; }
+.stats-box dl div:first-child { border-top: 0; }
+.stats-box dt { color: #33475a; }
+.stats-box dd { margin: 0; color: #0f172a; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stats-scroll { max-height: 420px; margin-top: 10px; overflow: auto; scrollbar-width: thin; }
+.stats-scroll table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.stats-scroll :is(th, td) { padding: 9px 0 9px 20px; color: #0f172a; font-weight: 400; text-align: right; white-space: nowrap; }
+.stats-scroll :is(th, td):first-child { padding-left: 0; text-align: left; }
+.stats-scroll thead th { position: sticky; top: 0; background: #f3fbf7; color: #33475a; font-size: 13.5px; }
+.stats-scroll tbody tr { border-top: 1px solid #cfe6dd; }
+
+.days { --made: #047857; --failed: #d97706; margin-top: 12px; }
+.days .made { background: var(--made); }
+.days .failed { background: var(--failed); }
+.days-legend { display: flex; gap: 18px; margin: 0 0 14px; color: #33475a; font-size: 14px; }
+.days-legend span, .days-tip span { display: flex; align-items: center; gap: 7px; }
+.days-legend i, .days-tip i { width: 10px; height: 10px; border-radius: 3px; }
+.days-plot { position: relative; height: 210px; margin-bottom: 30px; }
+.days-line { position: absolute; right: 0; left: 34px; text-indent: -34px; height: 0; border-top: 1px solid #cfe6dd; color: #33475a; font-size: 12.5px; line-height: 0; }
+.days-area { position: absolute; inset: 0 0 0 34px; }
+.days-bars { display: flex; height: 100%; }
+.days-bars > div { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; }
+.days-bars > .on { background: #0f1c2b0f; }
+.days-bars i { flex: none; width: min(24px, 72%); min-height: 2px; }
+.days-bars i:first-child { border-radius: 4px 4px 0 0; }
+.days-bars .failed + .made { border-top: 2px solid #f3fbf7; }
+.days-bars small { position: absolute; top: calc(100% + 8px); color: #33475a; font-size: 12.5px; white-space: nowrap; }
+.days-bars > div:last-child:nth-child(n + 15) small { right: 0; }
+.days-tip { position: absolute; top: 0; z-index: 1; display: grid; gap: 5px; margin: 0 8px; padding: 10px 13px; border-radius: 10px; background: #181d22; color: #fff; font-size: 13.5px; white-space: nowrap; pointer-events: none; }
+.days-table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 1000px) { .stats-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 750px) {
+  .content-screen.stats-screen { margin-top: 20px; padding: 0 18px 110px; }
+  .stats-top p { width: 100%; margin: 0; }
+  .stats-period { flex: 1; }
+  .stats-pair { grid-template-columns: minmax(0, 1fr); }
+  .stats-tiles { gap: 12px; }
+  .stats-tiles li, .stats-box { padding: 16px; }
+  .stats-tiles strong { font-size: 26px; }
+  .days-bars > div:nth-last-child(2n + 2) small { display: none; }
+}
