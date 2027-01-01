@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { LIMITS, PLANS } from "../../contracts/v2/types.ts";
-import type { Account, CreditTransaction, Page, Payment, Report, ReportPage, ReportPdf, StartedPayment, StartedReport, Workspace } from "../../contracts/v2/types.ts";
+import type { Account, CreditTransaction, Page, Payment, Report, ReportPage, ReportPdf, StartedPayment, StartedReport, Stats, StatsAnswer, Workspace } from "../../contracts/v2/types.ts";
 import { signInEmail } from "./email.ts";
 import { apiError, isCode, Refused } from "./errors.ts";
 import { Razorpay } from "./razorpay.ts";
@@ -90,8 +90,9 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
   app.get("/account", async (c) => {
     const read = () => c.var.db.run<Account & { unsettled: { id: string; linkId: string }[] }>("api_account", { p_user: c.var.user });
     let got = await read();
-    const email = signInEmail(c.env, c.var.person, send);
-    try { c.executionCtx.waitUntil(email); } catch { await email; } // Cloudflare sends it after answering; the tests have no such thing
+    const seen = c.var.db.run("seen", { p_user: c.var.user, p_signed_in: c.var.person.last_sign_in_at ?? null }).catch(() => {}); // only a number
+    const after = Promise.all([signInEmail(c.env, c.var.person, send), seen]);
+    try { c.executionCtx.waitUntil(after); } catch { await after; } // Cloudflare does it after answering; the tests have no such thing
     // Razorpay being slow or down must not keep anyone out of their account
     if (got.unsettled.length && (await settle(c, got.unsettled).catch(() => false))) got = await read();
     const { unsettled: _, ...account } = got;
@@ -182,11 +183,14 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
 
   type Started = { payment: Payment; linkId: string | null; checkoutUrl: string | null };
   app.post("/payments", async (c) => {
-    const { plan, requestKey } = await body(c.req);
+    const { plan, count, requestKey } = await body(c.req);
     const chosen = PLANS.find((p) => p.id === plan);
     if (!chosen) throw new Refused("INVALID_INPUT", "Choose one of the plans.");
+    const most = chosen.id === "single" ? LIMITS.singlesAtOnce : 1, many = count ?? 1;
+    if (typeof many !== "number" || !Number.isInteger(many) || many < 1 || many > most)
+      throw new Refused("INVALID_INPUT", most > 1 ? `Choose 1 to ${most.toLocaleString("en-IN")} reports.` : "Buy one plan at a time.");
     const razorpay = new Razorpay(c.env, send); // first: no keys, no payment row
-    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_plan: chosen.id, p_request_key: key(requestKey) });
+    let started = await c.var.db.run<Started>("api_start_payment", { p_user: c.var.user, p_plan: chosen.id, p_request_key: key(requestKey), p_count: many });
     if (started.payment.status === "pending" && !started.checkoutUrl) {
       // If this fails nothing is charged, and the same requestKey tries again
       const { id } = started.payment;
@@ -208,6 +212,15 @@ export function createApp(send: typeof fetch = (...a) => fetch(...a)) {
     let got = await read();
     if (["pending", "cancelled"].includes(got.payment.status) && got.linkId && (await settle(c, [{ id: got.payment.id, linkId: got.linkId }]))) got = await read();
     return c.json(got.payment);
+  });
+
+  // The owner's page. Anyone else gets the answer of an address that does not exist, before anything about the request is checked
+  app.get("/stats/:which", async (c) => {
+    if (!c.env.ADMIN_USER_ID || c.var.user !== c.env.ADMIN_USER_ID) return c.notFound();
+    const which = { web: "stats_web", bot: "stats_bot" }[c.req.param("which")], days = c.req.query("days") || null;
+    if (!which) return c.notFound();
+    if (days !== null && !["1", "7", "30"].includes(days)) throw new Refused("INVALID_INPUT");
+    return c.json({ stats: await c.var.db.run<Stats | null>(which, { p_days: days && Number(days) }) } satisfies StatsAnswer);
   });
 
   return app;

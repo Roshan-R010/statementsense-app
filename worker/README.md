@@ -4,6 +4,7 @@ Takes one waiting report at a time, reads its 1 to 6 files with the `Analyser` c
 
 - The core is never copied here. `ANALYSER_COMMIT` says which version of `Analyser` to use.
 - Each report is made in a process of its own, with a time limit and without our keys. On Linux it sits in a closed box (`closed.py`): no network, only its own folder, and nothing of it stays running. Its questions to Claude go through the worker (`claude.py`), which holds the key and counts the money.
+- The last step for a statement nothing else can read is the core's self-fix: Claude writes the missing piece of code, which runs inside the box. Codes that worked before are tried first, free. At most ₹35 and 5 minutes a report, inside `AI_RUPEES_A_DAY`. The worker keeps a code only if Claude wrote it in that report. `SELF_FIX=off` stops it.
 - Run, with `Analyser`'s Python: `python -m cloud_worker` in this folder.
 - Test: `../../Analyser/.venv/Scripts/python -m pytest tests` here. Needs Node for one test. No account or real file needed. The box is Linux only: `bash tests/linux.sh` runs the same tests on Ubuntu, in Docker.
 
@@ -14,9 +15,10 @@ Takes one waiting report at a time, reads its 1 to 6 files with the `Analyser` c
 | `ANALYSER_DIR` | Where `Analyser` is |
 | `HEAVY_LOCK` | A file that the Telegram bot locks too (the same setting in its `.env`), so that one works at a time. Without it the worker does not start |
 | `ANTHROPIC_API_KEY`, `AI_RUPEES_A_DAY` | Claude for layouts we do not know. Without a limit it is off |
+| `WORKER_BOT_NUMBERS` | The file with the Telegram bot's numbers, passed on every 5 minutes for the owner's page (`/stats`). The bot writes it when the folder `bot` is beside `HEAVY_LOCK` |
 | `AI_MEMORY` | A folder of its own, where the core keeps Claude's answers so that the same page is never paid for twice |
 
-**Shared lock with the Telegram bot:** the worker waits as long as the bot works. The bot waits 2 minutes at most, then goes ahead beside us, so the worker also needs its memory limit. Do not run this on the bot's server before the bot there has the lock too. The core's AI self-fix is not used.
+**Shared lock with the Telegram bot:** the worker waits as long as the bot works. The bot waits 2 minutes at most, then goes ahead beside us, so the worker also needs its memory limit. Do not run this on the bot's server before the bot there has the lock too.
 
 ## On the server
 

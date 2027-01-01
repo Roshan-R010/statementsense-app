@@ -10,6 +10,7 @@ export interface Env {
   RAZORPAY_KEY_SECRET?: string;
   RESEND_API_KEY?: string; // without it no emails are sent
   EMAIL_FROM?: string; // "StatementSense <hello@our-domain>", once the domain is verified at Resend
+  ADMIN_USER_ID?: string; // the one account that may open /stats. Its id, not its email: an id cannot be taken over. Without it: nobody
   LIMITER?: { limit(ask: { key: string }): Promise<{ success: boolean }> }; // Cloudflare's: requests a minute
 }
 
