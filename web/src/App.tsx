@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { WORKING } from '../../contracts/v2/types'
 import { backend, forget, forgetAll, preload, problemOf, remember, signIn, useLoaded } from './backend'
 import { Problem } from './backend/backend'
@@ -18,6 +18,7 @@ import './workspace-index.css'
 import './navbar.css'
 
 type FeaturePage = React.ComponentType
+const Stats = lazy(() => import('./features/stats/stats')) // only the owner's: no other browser needs it
 const featureModules = import.meta.glob<{ default: FeaturePage }>('./features/*/page.tsx', { eager: true })
 const normalisePath = (value: string) => value.replace(/\/+$/, '') || '/'
 
@@ -148,6 +149,7 @@ function Site() {
   const known = failed ? undefined : workspaces.value?.find(item => item.id === workspaceId) ?? opened.value
   const AdditionalPage = path === '/billing' || path === '/settings' ? featureModules[`./features${path}/page.tsx`]?.default : undefined
   const credits = account.value?.credits.available
+  const missing = <ErrorPage title="Page not found" text="This address does not exist." actions={[{ label: 'New analysis', go: () => navigate('/') }]}/>
   const person = account.value ? account.value.name || account.value.email : ''
   const initials = person.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('')
   if (path === '/sign-in' && !signIn.on) return <SignInPage onContinue={() => navigate('/')}/>
@@ -172,7 +174,8 @@ function Site() {
           inside.reload(); reloadWorkspaces(); reloadAccount()
         }} onAdd={id => { navigate('/'); upload.saveIn(id) }} onReport={(id, target) => navigate(`/workspaces/${id}/reports/${target}`)}/>
         : AdditionalPage ? <AdditionalPage/>
-        : <ErrorPage title="Page not found" text="This address does not exist." actions={[{ label: 'New analysis', go: () => navigate('/') }]}/>}</Guard>
+        : path === '/stats' || path === '/stats/bot' ? <Suspense fallback={<p className="loading-note" role="status">Loading…</p>}><Stats bot={path === '/stats/bot'} go={navigate} missing={missing}/></Suspense>
+        : missing}</Guard>
     </main>
     {dialog && <div className="dialog-backdrop" onClick={closeDialog}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={event => event.stopPropagation()}><button className="dialog-close icon-button" aria-label="Close" onClick={closeDialog}><Icon name="close"/></button><h2 id="dialog-title">New workspace</h2><form onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('name') || '').trim(); if (name && !creating) void createWorkspace(name) }}><label htmlFor="workspace-name">Workspace name</label><input id="workspace-name" name="name" maxLength={60} required placeholder="Personal finances" autoFocus/>{createError && <p className="error" role="alert">{createError}</p>}<div className="dialog-actions"><button type="button" className="outline-button" onClick={closeDialog}>Cancel</button><button type="submit" className="green-button" disabled={creating}>Create workspace</button></div></form></div></div>}
   </div>

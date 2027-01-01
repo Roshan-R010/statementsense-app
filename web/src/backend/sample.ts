@@ -59,5 +59,6 @@ export function sampleBackend(): Backend {
     payments: async () => ({ items: Object.values(payments), nextCursor: null }),
     payment: async id => Object.values(payments).find(item => item.id === id) ?? payments.pending,
     startPayment: async () => { throw new Problem({ ...errors.SERVICE_UNAVAILABLE, message: 'Sample only: Razorpay would open here. Nothing is charged.' }) },
+    stats: async () => { throw new Problem(errors.NOT_FOUND) },
   }
 }
