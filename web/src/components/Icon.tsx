@@ -1,4 +1,4 @@
-export type IconName = 'document' | 'grid' | 'card' | 'settings' | 'upload' | 'close' | 'file' | 'chart' | 'enter' | 'mail' | 'lock' | 'download' | 'dots' | 'down' | 'tick' | 'pen' | 'bin'
+export type IconName = 'document' | 'grid' | 'card' | 'settings' | 'upload' | 'close' | 'file' | 'chart' | 'enter' | 'mail' | 'lock' | 'download' | 'dots' | 'down' | 'tick' | 'pen' | 'bin' | 'help' | 'chat'
 
 const paths: Record<IconName, React.ReactNode> = {
   document: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11.5v5M9.5 14h5"/></>,
@@ -17,6 +17,8 @@ const paths: Record<IconName, React.ReactNode> = {
   down: <path d="m6 9 6 6 6-6"/>,
   tick: <path d="m5 12.5 4.5 4.5L19 7.5"/>,
   pen: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Zm9.5-13.5 4 4"/>,
+  help: <><circle cx="12" cy="12" r="9"/><path d="M9.500 9.300a2.600 2.600 0 1 1 3.700 2.400c-.8.4-1.200.9-1.200 1.800M12 16.600v.1"/></>,
+  chat: <path d="M4 20l1.300-4A8 8 0 1 1 8.300 19ZM8.500 10.500h7M8.500 13.500h4.500"/>,
   bin: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>,
 }
 export function Icon({ name, size = 17 }: { name: IconName, size?: number }) {

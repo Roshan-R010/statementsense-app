@@ -28,7 +28,7 @@ test('a public page is its own file, with the rules for the browser', async () =
 })
 
 test('the app opens at its own addresses', async () => {
-  for (const path of ['/new-analysis', '/sign-in', '/billing?payment=1', '/settings', '/workspaces', '/workspaces/', '/workspaces/a', '/workspaces/a/reports/b'])
+  for (const path of ['/new-analysis', '/sign-in', '/billing?payment=1', '/settings', '/support', '/workspaces', '/workspaces/', '/workspaces/a', '/workspaces/a/reports/b'])
     assert.deepEqual(await seen(await get(path)), [200, 'the app', 'rules'], path)
 })
 
