@@ -104,6 +104,7 @@ export default function BillingPage() {
         {list.length === 0 ? <p className="no-payments">No payments yet</p>
           : <ul className="payment-list">{list.map(item => <li key={item.id}><time dateTime={item.createdAt}>{day(item.createdAt)}</time><span>{item.plan && item.plan !== 'single' ? `${nameOf(item.plan)} · ${credits(item.credits)}` : credits(item.credits)}</span>{item.status !== 'paid' && <span className={`status-pill status-${item.status}`}>{statusText[item.status]}</span>}<strong>{rupees(item.amountPaise)}</strong></li>)}</ul>}
         {next && <button className="outline-button" disabled={busy !== ''} onClick={showMore}>Show more</button>}
+        <p className="plan-note">Payment problem? <a href="/support">Get help</a></p>
         {moreProblem && <p className="error" role="alert">{moreProblem}</p>}
       </>}
   </section>

@@ -24,6 +24,7 @@
 .how-many :is(button, input):focus-visible { outline-offset: -3px; }
 .billing-screen :is(.buy-problem, .plan-note) { margin: 16px 13px 0; font-size: 14.5px; }
 .billing-screen .plan-note { color: #33475a; }
+.plan-note a { color: #0f172a; font-weight: 500; text-underline-offset: 4px; }
 .payment-result .green-button { margin-top: 10px; text-decoration: none; }
 .payments-title { margin: 52px 13px 16px; font-size: 18px; font-weight: 600; }
 .payment-list { margin: 0; padding: 0; border-top: 1px solid #7cc7a8; list-style: none; }
