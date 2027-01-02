@@ -51,6 +51,6 @@ export default function UploadPage({ upload, workspaces, first, onCreate, onBuy 
     </div>
     {problems.length > 0 && <div className="error" role="alert">{problems.map(text => <p key={text}>{text}</p>)}</div>}
     {failure && <div className="error" role="alert"><p>{failure.message}</p>{failure.code === 'INSUFFICIENT_CREDITS' && <button className="outline-button" onClick={onBuy}>Buy credits</button>}</div>}
-    <div className="under-upload"><button className="text-link" onClick={onCreate}>Create a workspace</button></div>
+    <div className="under-upload"><button className="text-link" onClick={onCreate}>Create a workspace</button><a className="text-link" href="/banks" target="_blank" rel="noopener">Banks we support ↗</a></div>
   </section>
 }

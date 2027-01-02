@@ -14,6 +14,7 @@
 .brand img.brand-mark { display: block; border-radius: 0; }
 .sidebar .brand-mark { flex: none; width: 34px; height: 34px; background: transparent; }
 .sidebar nav { gap: 6px; }
+.sidebar > .nav-item + .nav-item { margin-top: 6px; }
 .sidebar .nav-item {
   min-height: 46px;
   gap: 13px;
@@ -41,6 +42,7 @@
     border-radius: 16px 16px 0 0;
   }
   .sidebar .brand, .sidebar .sidebar-account { display: none; }
+  .sidebar > .nav-item + .nav-item { margin-top: 0; }
   .sidebar .nav-item { flex: 1; min-height: 50px; gap: 4px; padding: 4px 2px; font-size: 11px; white-space: nowrap; }
   .mobile-brand { display: inline-flex; align-items: center; gap: 8px; }
 }

@@ -144,10 +144,10 @@ function Site() {
   }
 
   // These pages have their name at the top left, and only the number of credits at the top right
-  const named = workspaceId !== undefined || path === '/billing' || path === '/settings'
+  const named = workspaceId !== undefined || path === '/billing' || path === '/settings' || path === '/support'
   const failed = opened.error ?? inside.error
   const known = failed ? undefined : workspaces.value?.find(item => item.id === workspaceId) ?? opened.value
-  const AdditionalPage = path === '/billing' || path === '/settings' ? featureModules[`./features${path}/page.tsx`]?.default : undefined
+  const AdditionalPage = path === '/billing' || path === '/settings' || path === '/support' ? featureModules[`./features${path}/page.tsx`]?.default : undefined
   const credits = account.value?.credits.available
   const missing = <ErrorPage title="Page not found" text="This address does not exist." actions={[{ label: 'New analysis', go: () => navigate('/') }]}/>
   const person = account.value ? account.value.name || account.value.email : ''
@@ -160,7 +160,7 @@ function Site() {
   ]
   return <div className={`app-shell ${named ? 'named-page' : ''}`}>
     <Chalk/>
-    <aside className="sidebar"><div className="brand"><img className="brand-mark" src="/mark.svg" width="34" height="34" alt=""/><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={19}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={19}/><span>Settings</span></button>{person && <div className="sidebar-account" title={person}><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
+    <aside className="sidebar"><div className="brand"><img className="brand-mark" src="/mark.svg" width="34" height="34" alt=""/><span>StatementSense</span></div><nav aria-label="Main navigation">{menu.map(item => <button key={item.path} className={`nav-item ${path === item.path || item.path === '/workspaces' && path.startsWith('/workspaces') ? 'active' : ''}`} onClick={() => navigate(item.path)}><Icon name={item.icon} size={19}/><span>{item.label}</span></button>)}</nav><button className={`nav-item settings ${path === '/support' ? 'active' : ''}`} onClick={() => navigate('/support')}><Icon name="help" size={19}/><span>Support</span></button><button className={`nav-item ${path === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}><Icon name="settings" size={19}/><span>Settings</span></button>{person && <div className="sidebar-account" title={person}><span className="sidebar-avatar">{initials}</span><span className="sidebar-person">{person}</span></div>}</aside>
     <main className="main"><header className="topbar"><span className="mobile-brand"><img src="/mark.svg" width="24" height="24" alt=""/>StatementSense</span><span className="credit">{credits === undefined ? '' : `${credits} ${credits === 1 ? 'credit' : 'credits'}`} <span className="dot">·</span> <button onClick={() => navigate('/billing')}>Buy credits</button></span></header>
       <Guard place={visit} home={path === '/' ? undefined : () => navigate('/')}>{path === '/' || path === '/new-analysis' || path === '/sign-in' ? <UploadPage upload={upload} workspaces={workspaces.value ?? []} first={workspaces.value?.length === 0} onCreate={openDialog} onBuy={() => navigate('/billing')}/>
         : reportId ? report.value ? <ReportPage key={reportId} report={report.value} onChanged={report.reload} onAgain={() => navigate('/')} onBack={() => navigate(`/workspaces/${workspaceId}`)} onList={() => navigate('/workspaces')}/> : <Waiting problem={report.error} again={report.reload} what="report" back={() => navigate('/workspaces')}/>

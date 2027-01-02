@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LIMITS, PLANS, type PlanId } from '../../../../contracts/v2/types'
 import { Icon } from '../../components/Icon'
+import { EMAIL, whatsApp } from '../../contact'
 import { cameBackWithError } from '../sign-in/google'
 import { afterSignIn, keep, kept } from '../upload/kept'
 import { Analyses } from './analyses'
@@ -60,13 +61,13 @@ export default function LandingPage({ signedIn }: { signedIn: boolean }) {
     await save(asking === 'report' || asking === 'again' && files.length > 0)
   }
 
-  return <Shell home="#main" bar={<><a href="#analyses">What you get</a><a href="#report">Sample</a><a href="#pricing">Pricing</a><a href="#contact">Contact</a><Enter signedIn={signedIn}/></>}>
+  return <Shell home="#main" bar={<><a href="#analyses">What you get</a><a href="#report">Sample</a><a href="/banks">Banks</a><a href="#pricing">Pricing</a><a href="#contact">Contact</a><Enter signedIn={signedIn}/></>}>
     <main id="main">
       <section className="hero" aria-labelledby="hero-title">
         <h1 id="hero-title">Bank statement analysis.<br/>One clear report.</h1>
         <p className="hero-text">Cashflow, EMIs and cheque returns, ready in minutes.</p>
         <UploadBox files={files} waiting={waiting} onGenerate={generate} onFiles={next => { chosen.current = true; setFiles(next) }}/>
-        <a className="sample-link" href="/sample-report">See a sample report <span aria-hidden="true">→</span></a>
+        <div className="sample-link"><a href="/banks">Banks we support <span aria-hidden="true">→</span></a><a href="/sample-report">See a sample report <span aria-hidden="true">→</span></a></div>
       </section>
 
       <ol className="steps" aria-label="How it works">
@@ -96,7 +97,7 @@ export default function LandingPage({ signedIn }: { signedIn: boolean }) {
       </section>
 
       <section className="contact" id="contact" aria-labelledby="contact-title"><div><h2 id="contact-title">Ready to talk?</h2><p>Questions about the plans or the report? Get in touch.</p></div>
-        <div className="contact-actions"><a className="gold" href="mailto:hey.statementsense@gmail.com">Email us</a><a href="https://wa.me/918778605489" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a><a href={`https://t.me/${BOT}`} onClick={openTelegram} target="_blank" rel="noopener noreferrer">Telegram bot ↗</a></div></section>
+        <div className="contact-actions"><a className="gold" href={`mailto:${EMAIL}`}>Email us</a><a href={whatsApp()} target="_blank" rel="noopener noreferrer">WhatsApp ↗</a><a href={`https://t.me/${BOT}`} onClick={openTelegram} target="_blank" rel="noopener noreferrer">Telegram bot ↗</a></div></section>
     </main>
     {asking && <AskToSignIn title={plan ? buyTitle(plan) : asking === 'report' ? 'Sign in to get your report' : 'Sign in'} note={asking === 'report' ? 'Your files are kept.' : undefined} first={beforeGoogle} onClose={close}/>}
   </Shell>
