@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Report } from '../../../../contracts/v2/types'
-import { backend, problemOf } from '../../backend'
+import { backend, creditsChanged, problemOf } from '../../backend'
 import { Problem } from '../../backend/backend'
 import { keep, kept } from './kept'
 import { useLocks } from './use-locks'
@@ -37,13 +37,14 @@ export function useUpload(onStarted: (report: Report) => void, onNoCredits: () =
   useEffect(() => { if (auto && files.length) { setAuto(false); void generate(true) } }, [auto, files])
 
   /** A file still needs its password: nothing is sent, and its box is ready to type in. */
-  async function generate(byItself = false) {
+  async function generate(byItself = false, unpaid = false) {
     if (sent !== null || starting.current) return
     starting.current = true
     const without = await locks.missing(files).finally(() => { starting.current = false })
     if (without) { setTimeout(() => document.getElementById(`password-${files.indexOf(without)}`)?.focus(), 50); return } // the box may still have to be drawn
     const scan = locks.scan(files)
     if (scan) return setFailure(new Problem({ code: 'FILE_TYPE_NOT_SUPPORTED', message: `No scans or photos. Remove ${scan.name} and add the original PDF from your bank.`, retryable: false }))
+    if (unpaid) return onNoCredits() // the files can be read and wait in this browser: now only the payment is missing
     const about = JSON.stringify([workspaceId, files.map(file => [file.name, file.size, file.lastModified])])
     const before = request.current.about !== about && request.current.key || null // other files than those that were not sent completely
     if (request.current.about !== about) request.current = { about, key: crypto.randomUUID() }
@@ -59,11 +60,12 @@ export function useUpload(onStarted: (report: Report) => void, onNoCredits: () =
       // Too late or no longer there: the next click starts a new one
       if (!problem.retryable && problem.code !== 'INSUFFICIENT_CREDITS' && problem.code !== 'REPORT_IN_PROGRESS') request.current = { about: '', key: '' }
       setFailure(problem)
+      if (problem.code === 'INSUFFICIENT_CREDITS') creditsChanged() // the number shown was an old one
       if (byItself && problem.code === 'INSUFFICIENT_CREDITS') onNoCredits()
     } finally { setSent(null) }
   }
   return {
-    files, workspaceId, sent, failure, generate: () => generate(), lock: locks.of, givePassword: locks.give,
+    files, workspaceId, sent, failure, generate: () => generate(), getCredits: () => generate(false, true), lock: locks.of, givePassword: locks.give,
     choose(next: File[]) { if (sent === null) { chosen.current = true; setFailure(null); setFiles(next) } },
     saveIn(id: string) { if (sent === null) { setFailure(null); setWorkspaceId(id) } },
   }
