@@ -31,7 +31,7 @@
 .hero::before { position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 50% 38% at 15% 70%, #8fbdb18c, transparent), radial-gradient(ellipse 55% 40% at 85% 70%, #cfda908c, transparent); mask-image: linear-gradient(transparent 10%, #000 45%, #000 70%, transparent); content: ''; }
 .hero h1 { font-size: clamp(38px, 5.2vw, 76px); line-height: 1.075; }
 .hero-text { margin-top: 22px !important; color: #526456; font-size: 17px; line-height: 1.6; }
-.sample-link { margin-top: auto; padding-top: 34px; font-size: 14px; }
+.sample-link { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 34px; margin-top: auto; padding-top: 34px; font-size: 14px; }
 .sample-link span { display: inline-block; margin-left: 6px; }
 .try { width: min(100%, 640px); margin-top: 32px; }
 .try-box { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; min-height: 178px; padding: 24px; border: 1.5px dashed #87a88f; border-radius: 22px; background: #f7f8f2d9; box-shadow: 0 18px 50px #2c473014; cursor: pointer; transition: background .16s, border-color .16s; }
@@ -163,6 +163,14 @@
 .site .answers h2 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
 .answers p { margin-top: 8px; color: #41564a; font-size: 15.5px; line-height: 1.6; }
 
+/* The banks we support */
+.banks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 40px 0 0; padding: 0; list-style: none; }
+.banks li { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid #cbd7c8; border-radius: 12px; background: #f7f8f2; font-size: 17px; font-weight: 550; letter-spacing: -.02em; }
+.banks span { display: grid; flex: none; place-items: center; width: 68px; height: 68px; border: 1px solid #e0e6dc; border-radius: 14px; background: #fff; }
+.banks img { display: block; width: 46px; height: 46px; object-fit: contain; }
+.site .banks-note { margin-top: 18px; color: #5b6e60; font-size: 13px; }
+.new-bank > div:first-child { max-width: 620px; }
+
 @media (pointer: coarse) { .can-drop { display: none; } }
 @media (max-width: 960px) { .site-header nav a[href$='#contact'] { display: none; } }
 @media (max-width: 1080px) {
@@ -176,7 +184,7 @@
   .wordmark { font-size: 17px; }
   .wordmark img { width: 32px; height: 32px; margin-right: 8px; }
   .site-header nav { gap: 14px; font-size: 13.5px; }
-  .site-header nav a:is([href$='#analyses'], [href$='#report'], [href$='/sample-report'], [href$='#contact']) { display: none; }
+  .site-header nav a:is([href$='#analyses'], [href$='#report'], [href$='/sample-report'], [href='/banks'], [href$='#contact']) { display: none; }
   .site-header nav .enter { padding: 8px 14px; }
   .hero { min-height: calc(100svh - 68px); padding-top: 52px; }
   .hero h1 { font-size: clamp(38px, 10.6vw, 54px); }
@@ -207,6 +215,10 @@
   .contact-actions { display: grid; width: 100%; }
   .answers { grid-template-columns: 1fr; gap: 26px; }
   .page-actions { display: grid; }
+  .banks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 28px; }
+  .banks li { gap: 10px; padding: 10px; font-size: 14px; line-height: 1.25; }
+  .banks span { width: 48px; height: 48px; border-radius: 11px; }
+  .banks img { width: 33px; height: 33px; }
 }
-@media (max-width: 350px) { .site-header nav { gap: 9px; } .wordmark { font-size: 15px; } .wordmark img { width: 28px; height: 28px; margin-right: 6px; } .card { padding: 16px 14px; } .card :is(td, th) { padding-right: 6px; } .card td { font-size: 12px; } }
+@media (max-width: 350px) { .banks { grid-template-columns: 1fr; } .site-header nav { gap: 9px; } .wordmark { font-size: 15px; } .wordmark img { width: 28px; height: 28px; margin-right: 6px; } .card { padding: 16px 14px; } .card :is(td, th) { padding-right: 6px; } .card td { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { :root:has(.site) { scroll-behavior: auto; } .site *, .site *::before { animation: none !important; transition: none !important; } }

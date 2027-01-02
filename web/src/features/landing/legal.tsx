@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { LIMITS, PLANS } from '../../../../contracts/v2/types'
+import { EMAIL } from '../../contact'
 import { PublicBar, Shell } from './shell'
 
-const mail = <a href="mailto:hey.statementsense@gmail.com">hey.statementsense@gmail.com</a>
+const mail = <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
 const rupees = (paise: number) => `₹${new Intl.NumberFormat('en-IN').format(paise / 100)}`
 const bot = <>The Telegram bot @Statementsensebot has its own version: send it /terms or /privacy.</>
 

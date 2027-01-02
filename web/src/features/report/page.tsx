@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { HAS_REPORT, WORKING, type Report } from '../../../../contracts/v2/types'
 import { backend, problemOf, useLoaded } from '../../backend'
+import { whatsApp } from '../../contact'
 import { LoadError } from '../../components/ErrorPage'
 import Generating from './generating'
 import ReportView from './view'
@@ -44,7 +45,8 @@ export default function ReportPage({ report, onChanged, onAgain, onBack, onList 
             {stopped && <p>The file that stopped it: <b>{stopped.fileName}</b></p>}</>}
         {problem && <p className="error" role="alert">{problem}</p>}
         <div>{error?.retryable && status === 'failed' && <button className="green-button" disabled={busy} onClick={() => send(() => backend.retry(report.id))}>Try again</button>}
-          <button className={error?.retryable ? 'outline-button' : 'green-button'} onClick={onAgain}>{newLayout || status === 'removed' ? 'Choose another statement' : 'Choose files again'}</button></div>
+          <button className={error?.retryable ? 'outline-button' : 'green-button'} onClick={onAgain}>{newLayout || status === 'removed' ? 'Choose another statement' : 'Choose files again'}</button>
+          {status === 'failed' && <a className="outline-button" href={whatsApp(`Hi, I need help with my report ${report.id}.`)} target="_blank" rel="noopener noreferrer">Get help ↗</a>}</div>
       </div>}
   </section>
 }

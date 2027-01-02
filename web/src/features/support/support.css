@@ -1,0 +1,16 @@
+.content-screen.support-screen { max-width: 760px; margin-top: 60px; }
+.support-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.support-ways a { position: relative; display: grid; gap: 6px; min-width: 0; padding: 26px 24px; border-radius: 22px; background: #fbfdfe; color: #0f172a; text-decoration: none; transition: background .15s; }
+.support-ways a::before { position: absolute; inset: 0; border: 2px solid #14181c; border-radius: 22px; filter: url(#chalk); content: ""; pointer-events: none; }
+.support-ways a:hover { background: #eaf9f3; }
+.support-ways a:hover::before { border-width: 3px; }
+.support-ways svg { margin-bottom: 12px; color: #047857; }
+.support-ways strong { font-size: 19px; font-weight: 600; }
+.support-ways span { color: #33475a; font-size: 15px; overflow-wrap: anywhere; }
+.support-screen > p { margin: 22px 0 0; color: #33475a; font-size: 15px; }
+.support-banks { display: inline-block; margin-top: 14px; color: #0f172a; font-size: 15px; font-weight: 500; text-underline-offset: 4px; }
+.support-screen a:focus-visible { outline: 3px solid #34a07c; outline-offset: 3px; }
+@media (max-width: 750px) {
+  .content-screen.support-screen { margin-top: 10px; }
+  .support-ways { grid-template-columns: 1fr; gap: 14px; }
+}

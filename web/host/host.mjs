@@ -28,7 +28,7 @@ if (!live) { console.log('READY. Nothing was uploaded.'); process.exit(0) }
 run('npx wrangler pages deploy --branch main')
 
 const wrong = []
-for (const [path, status] of [['/', 200], ['/pricing', 200], ['/sample-report', 200], ['/privacy', 200], ['/billing', 200], ['/workspaces/a', 200], ['/nothing', 404], ['/assets/none.js', 404], ['/api/account', 401], ['/robots.txt', 200], ['/sitemap.xml', 200]]) {
+for (const [path, status] of [['/', 200], ['/pricing', 200], ['/sample-report', 200], ['/banks', 200], ['/privacy', 200], ['/support', 200], ['/billing', 200], ['/workspaces/a', 200], ['/nothing', 404], ['/assets/none.js', 404], ['/api/account', 401], ['/robots.txt', 200], ['/sitemap.xml', 200]]) {
   let got
   for (let i = 0; i < 6; i++) { // a new address takes a moment
     got = await fetch(site + path, { signal: AbortSignal.timeout(10_000) }).catch(() => null)

@@ -4,7 +4,7 @@ export interface Env {
   API: Files // the API, reached inside Cloudflare
 }
 /** The addresses in App.tsx */
-const APP = /^\/(new-analysis|sign-in|billing|settings|workspaces(\/[^/]+(\/reports\/[^/]+)?)?)\/?$/
+const APP = /^\/(new-analysis|sign-in|billing|settings|support|workspaces(\/[^/]+(\/reports\/[^/]+)?)?)\/?$/
 
 /** Answers everything except /assets and /report, which Cloudflare answers itself (_routes.json). */
 export async function serve(request: Request, env: Env, rules: Record<string, string>): Promise<Response> {
