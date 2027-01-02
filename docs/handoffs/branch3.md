@@ -70,3 +70,5 @@ DONE: `/banks` (opens for anyone: the 18 banks whose real statements we read, an
 DONE: Without a credit, the box with the chosen files shows `Get my report · ₹39` as its main button, instead of a red line under the box. Passwords are asked first. It opens Billing with Single report chosen; `or 20 reports for ₹699` opens it with Starter (Roshan, 2 January 2027).
 
 DONE: The logo in the app opens the front page (`/welcome`), which shows `Open app`. With files chosen it opens in a new tab, so they stay (Roshan, 2 January 2027).
+
+DONE: `web/index.html` has the tag that proves to Google Search Console that the website is ours. Do not remove it (Roshan, 2 January 2027).
