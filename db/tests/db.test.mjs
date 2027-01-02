@@ -379,6 +379,21 @@ test("deleting an account mid-reading removes everything but the money records",
   assert.deepEqual(await one("select user_id, credits from payments where id = $1", [payment.id]), { user_id: null, credits: 20 });
 });
 
+test("delete the account and sign in again with the same Google address, as often as they like", async () => {
+  const email = `again-${randomUUID()}@gmail.com`;
+  for (let round = 0; round < 4; round++) {
+    const p = randomUUID(); // Supabase gives a deleted person a new number
+    await admin.query("insert into auth.users values ($1, $2)", [p, email]);
+    assert.deepEqual([(await fn("api_account", p)).email, await balance(p), await fn("api_workspaces", p)], [email, { available: 0, held: 0 }, []], `round ${round}`);
+    await fn("seen", p, new Date().toISOString());
+    await admin.query("insert into credit_transactions (user_id, type, amount, op_key) values ($1, 'grant', 2, $2)", [p, `test:${p}`]);
+    await queued(p);
+    const { payment } = await fn("api_start_payment", p, "single", `click-again-${round}`);
+    await admin.query("delete from auth.users where id = $1", [p]);
+    assert.equal((await one("select user_id from payments where id = $1", [payment.id])).user_id, null);
+  }
+});
+
 test("jobs: taken once each; a silent one is tried again once, then the credit is returned", async () => {
   const p = await person();
   const s = await queued(p);
